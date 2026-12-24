@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ExperienceWorld, SceneHotspot, WorldContext, WorldShotPose } from './Experience';
+import type { EffectHotspot, ExperienceWorld, SceneHit, SceneHotspot, WorldContext, WorldShotPose } from './Experience';
 import type { WishTagInput } from './utils/textures';
 import { Architecture } from './sets/Architecture';
 import { Skaters } from './sets/Skaters';
@@ -64,6 +64,14 @@ export class World implements ExperienceWorld {
     return this.tree.getLastWishPosition();
   }
 
+  removeWishTag(id: string): boolean {
+    return this.tree.removeWishTag(id);
+  }
+
+  getWishWorldPosition(id: string): THREE.Vector3 | null {
+    return this.tree.getWishPosition(id);
+  }
+
   windKey(): void {
     this.globe.windKey();
   }
@@ -80,25 +88,32 @@ export class World implements ExperienceWorld {
     return null;
   }
 
-  handleTap(raycaster: THREE.Raycaster): SceneHotspot | 'none' {
+  handleTap(raycaster: THREE.Raycaster): SceneHit {
     // Interior pieces take priority over the enclosing glass so that the
     // crystal, key, dial, fir and pond can all answer a tap even though the
     // bell-jar target would otherwise always be hit first.
     const interior = [
+      ...this.tree.getWishHitTargets(),
       ...this.globe.hitMeshes.filter((mesh) => mesh.userData.hotspot !== 'glass'),
       ...this.terrain.hotspotHits,
       ...this.tree.hotspotHits,
     ];
     const interiorHits = raycaster.intersectObjects(interior, false);
-    if (interiorHits.length > 0) {
-      const kind = interiorHits[0].object.userData.hotspot as SceneHotspot | undefined;
-      if (kind) return kind;
+    for (const hit of interiorHits) {
+      const kind = hit.object.userData.hotspot as SceneHotspot | undefined;
+      if (!kind) continue;
+      if (kind === 'wish') {
+        const wishId = hit.object.userData.wishId;
+        if (typeof wishId === 'string') return { kind: 'wish', wishId };
+        continue;
+      }
+      return { kind };
     }
     const glass = this.globe.hitMeshes.filter((mesh) => mesh.userData.hotspot === 'glass');
-    return raycaster.intersectObjects(glass, false).length > 0 ? 'glass' : 'none';
+    return { kind: raycaster.intersectObjects(glass, false).length > 0 ? 'glass' : 'none' };
   }
 
-  triggerHotspot(kind: Exclude<SceneHotspot, 'glass'>): void {
+  triggerHotspot(kind: EffectHotspot): void {
     switch (kind) {
       case 'crystal':
         this.globe.triggerStarlight();

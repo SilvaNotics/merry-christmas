@@ -88,7 +88,7 @@
       <div id="scene-tip" class="scene-tip" aria-hidden="true"></div>
 
       <dialog id="wish-dialog" class="wish-dialog" aria-labelledby="wish-title" aria-describedby="wish-note">
-        <form id="wish-form" class="wish-card" novalidate>
+        <form id="wish-form" class="wish-card" novalidate autocomplete="off">
           <button class="wish-close" type="button" data-wish-close aria-label="Close">
             <span aria-hidden="true">×</span>
           </button>
@@ -98,11 +98,11 @@
             </svg>
           </div>
           <h2 id="wish-title">Leave a wish</h2>
-          <p id="wish-note" class="wish-note">Saved only on this device</p>
+          <p id="wish-note" class="wish-note">Saved only on this device.<button id="wish-ledger-open" class="wish-link" type="button" hidden>Your tags (<span id="wish-hung-count">0</span>)</button></p>
 
           <label class="field">
             <span class="field__label">Name <small>Optional</small></span>
-            <input id="wish-name" name="name" type="text" maxlength="10" autocomplete="nickname" placeholder="A passer-by" />
+            <input id="wish-name" name="name" type="text" maxlength="10" autocomplete="off" autocapitalize="words" />
           </label>
           <label class="field">
             <span class="field__label">Wish <small><span id="wish-count">0</span>/48</small></span>
@@ -112,7 +112,6 @@
               rows="3"
               maxlength="48"
               required
-              placeholder="May your winter nights be bright."
             ></textarea>
           </label>
           <p id="wish-error" class="wish-error" role="alert" aria-live="assertive"></p>
@@ -121,6 +120,28 @@
             <button class="wish-submit" type="submit">Hang it up</button>
           </div>
         </form>
+      </dialog>
+
+      <dialog id="wish-ledger" class="wish-dialog wish-ledger" aria-labelledby="wish-ledger-title" aria-describedby="wish-ledger-sub">
+        <section class="wish-card ledger-card">
+          <button class="wish-close" type="button" data-ledger-close aria-label="Close">
+            <span aria-hidden="true">×</span>
+          </button>
+          <div class="wish-seal" aria-hidden="true">
+            <svg viewBox="0 0 32 32">
+              <path d="M16 4.5c1.1 7.6 5.4 11.9 13 13-7.6 1.1-11.9 5.4-13 13-1.1-7.6-5.4-11.9-13-13 7.6-1.1 11.9-5.4 13-13Z" />
+            </svg>
+          </div>
+          <h2 id="wish-ledger-title">Hung on the fir</h2>
+          <p id="wish-ledger-sub" class="wish-note">Your wish tags, saved only on this device.</p>
+          <ol id="wish-list" class="wish-list" aria-label="Your hung wishes"></ol>
+          <p id="wish-empty" class="wish-empty" hidden>No wish tags are hanging on the fir yet.</p>
+          <p id="wish-ledger-status" class="wish-ledger-status" role="status" aria-live="polite"></p>
+          <div class="wish-actions wish-actions--ledger">
+            <button id="wish-ledger-close" class="wish-cancel" type="button" data-ledger-close>Close</button>
+            <button id="wish-new" class="wish-primary" type="button">Leave a wish</button>
+          </div>
+        </section>
       </dialog>
 
       <section id="render-fallback" class="render-fallback" hidden aria-label="Static preview">

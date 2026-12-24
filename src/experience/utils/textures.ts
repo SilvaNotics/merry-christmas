@@ -7,6 +7,8 @@ export interface WishTagInput {
   name: string;
   text: string;
   color?: string;
+  /** Present only for visitor wishes that can be picked in the 3D scene. */
+  id?: string;
 }
 
 export interface TextureSet {

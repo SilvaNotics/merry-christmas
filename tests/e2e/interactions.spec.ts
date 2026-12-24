@@ -8,6 +8,7 @@ interface ExperienceHandle {
   audit(): Record<string, unknown>;
   setShot(index: number, options?: { immediate?: boolean }): void;
   getHotspotScreenPoint(kind: string): { x: number; y: number } | null;
+  getWishScreenPoint(id: string): { x: number; y: number } | null;
 }
 
 async function boot(page: Page, query = ''): Promise<void> {
@@ -148,7 +149,12 @@ test.describe('winter window interactions', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a wish is validated, saved, hung on the fir and restored after reload', async ({ page }) => {
+  test('a wish is validated, saved, restored, viewable and can be taken down', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width: 1440, height: 900 });
     await boot(page, '?quality=low');
     const wishName = 'Mira';
@@ -162,6 +168,20 @@ test.describe('winter window interactions', () => {
 
     await page.locator('#wish-open').click();
     await expect(page.locator('#wish-dialog')).toBeVisible();
+    // The form always starts empty; a new wish must be fully editable and
+    // clearable on reopen even after previous wishes have been stored.
+    await expect(page.locator('#wish-name')).toHaveValue('');
+    await expect(page.locator('#wish-text')).toHaveValue('');
+    await page.locator('#wish-name').fill('Erase me');
+    await page.locator('#wish-name').press('Control+A');
+    await page.locator('#wish-name').press('Backspace');
+    await expect(page.locator('#wish-name')).toHaveValue('');
+    await page.locator('#wish-text').fill('Delete these words');
+    await expect(page.locator('#wish-count')).toHaveText('18');
+    await page.locator('#wish-text').press('Control+A');
+    await page.locator('#wish-text').press('Backspace');
+    await expect(page.locator('#wish-text')).toHaveValue('');
+    await expect(page.locator('#wish-count')).toHaveText('0');
     await page.locator('.wish-submit').click();
     await expect(page.locator('#wish-error')).toHaveText('Write a wish first.');
 
@@ -197,6 +217,73 @@ test.describe('winter window interactions', () => {
     });
     expect(afterReload).toBe(before + 1);
     expect(await page.evaluate(() => localStorage.getItem('qichuang.v1.wishes'))).toContain(wishName);
+
+    const savedWishId = await page.evaluate(() => {
+      const raw = localStorage.getItem('qichuang.v1.wishes');
+      const items = raw ? (JSON.parse(raw) as Array<{ id?: string }>) : [];
+      return items.length > 0 ? items[items.length - 1].id ?? null : null;
+    });
+    expect(typeof savedWishId).toBe('string');
+    if (!savedWishId) throw new Error('Saved wish has no id');
+
+    // Open the writing sheet after a saved wish exists: no leftover name or
+    // text, and the ledger is reachable without finding a tiny 3D tag.
+    await page.locator('#wish-open').click();
+    await expect(page.locator('#wish-name')).toHaveValue('');
+    await expect(page.locator('#wish-text')).toHaveValue('');
+    await expect(page.locator('#wish-hung-count')).toHaveText('1');
+    await page.locator('#wish-ledger-open').click();
+    await expect(page.locator('#wish-dialog')).not.toBeVisible();
+    await expect(page.locator('#wish-ledger')).toBeVisible();
+    await expect(page.locator('#wish-list .wish-entry')).toHaveCount(1);
+    await expect(page.locator('#wish-list .wish-entry__text')).toHaveText(`“${wishText}”`);
+    await expect(page.locator('#wish-list .wish-entry__name')).toHaveText('— Mira');
+    await page.locator('#wish-ledger-close').click();
+    await expect(page.locator('#wish-ledger')).not.toBeVisible();
+
+    // The hung 3D paper itself is a hit target: hover names it, clicking
+    // opens its full text as the highlighted entry in the ledger.
+    await page.waitForFunction(
+      (id) => Boolean((window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getWishScreenPoint(id)),
+      savedWishId,
+      { timeout: 12_000 },
+    );
+    const wishPoint = await page.evaluate(
+      (id) => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getWishScreenPoint(id),
+      savedWishId,
+    );
+    if (!wishPoint) throw new Error('Wish tag has no projected screen position');
+    await page.mouse.move(wishPoint.x, wishPoint.y);
+    await expect(page.locator('#scene-tip')).toHaveClass(/is-visible/);
+    await expect(page.locator('#scene-tip')).toContainText('Wish from Mira');
+    await page.mouse.click(wishPoint.x, wishPoint.y);
+    await expect(page.locator('#wish-ledger')).toBeVisible();
+    const focusedEntry = page.locator('#wish-ledger .wish-entry');
+    await expect(focusedEntry).toHaveCount(1);
+    await expect(focusedEntry).toHaveClass(/is-current/);
+    await expect(focusedEntry.locator('.wish-entry__text')).toHaveText(`“${wishText}”`);
+
+    await focusedEntry.locator('.wish-take').click();
+    await expect(page.locator('#wish-ledger-status')).toHaveText('Wish taken down.');
+    await expect(page.locator('#wish-ledger .wish-entry')).toHaveCount(0);
+    await expect(page.locator('#wish-empty')).toBeVisible();
+    const afterTakeDown = await page.evaluate(() => {
+      const audit = (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.audit() as {
+        world: { sets: { tree: { wishTags: number; interactiveWishTags: number } } };
+      };
+      return audit.world.sets.tree;
+    });
+    expect(afterTakeDown.wishTags).toBe(before);
+    expect(afterTakeDown.interactiveWishTags).toBe(0);
+    expect(await page.evaluate(() => localStorage.getItem('qichuang.v1.wishes') ?? '')).not.toContain(wishText);
+    await page.locator('#wish-ledger-close').click();
+    await expect(page.locator('#wish-ledger')).not.toBeVisible();
+    await page.locator('#wish-open').click();
+    await expect(page.locator('#wish-name')).toHaveValue('');
+    await expect(page.locator('#wish-text')).toHaveValue('');
+    await expect(page.locator('#wish-ledger-open')).toBeHidden();
+    await page.keyboard.press('Escape');
+    expect(errors).toEqual([]);
   });
 
   test('when storage is blocked the wish still hangs and the user is told it was not saved', async ({ page }) => {

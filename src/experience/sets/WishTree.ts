@@ -118,6 +118,7 @@ export class WishTree {
   #featuredCursor = 0;
   #usedWishAnchors = new Set<THREE.Vector3>();
   #freshTag: FreshTag | null = null;
+  #wishTargets: THREE.Mesh[] = [];
   #lastWishPosition = new THREE.Vector3();
   #hasLastWish = false;
   #flare = 0;
@@ -763,6 +764,11 @@ export class WishTree {
     plane.rotation.z = ((this.#wishCursor * 0.414) % 1 - 0.5) * (prominent ? 0.03 : 0.08);
     plane.castShadow = true;
     pivot.add(plane);
+    if (input.id) {
+      plane.userData.hotspot = 'wish';
+      plane.userData.wishId = input.id;
+      this.#wishTargets.push(plane);
+    }
     const hole = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 5, 12), this.#materials.brass);
     hole.position.set(-tagWidth * 0.2, -stringLen - 0.008, lead + 0.002);
     hole.rotation.y = plane.rotation.y;
@@ -800,6 +806,41 @@ export class WishTree {
 
   flare(amount = 1): void {
     this.#flare = Math.max(this.#flare, clamp(amount, 0, 1.5));
+  }
+
+  getWishHitTargets(): THREE.Mesh[] {
+    return this.#wishTargets;
+  }
+
+  getWishPosition(id: string): THREE.Vector3 | null {
+    const plane = this.#wishTargets.find((mesh) => mesh.userData.wishId === id);
+    if (!plane) return null;
+    this.group.updateWorldMatrix(true, true);
+    return plane.getWorldPosition(new THREE.Vector3());
+  }
+
+  /** Unhang a visitor tag and free only the GPU resources owned by that tag. */
+  removeWishTag(id: string): boolean {
+    const index = this.#wishTargets.findIndex((mesh) => mesh.userData.wishId === id);
+    if (index < 0) return false;
+    const [plane] = this.#wishTargets.splice(index, 1);
+    const pivot = plane.parent;
+    if (!pivot) return false;
+    if (this.#freshTag?.pivot === pivot) this.#releaseFreshTag();
+    pivot.removeFromParent();
+    for (const child of [...pivot.children]) {
+      if (child instanceof THREE.Mesh) {
+        if (child === plane) {
+          const material = child.material as THREE.MeshStandardMaterial;
+          material.map?.dispose();
+          material.dispose();
+        }
+        child.geometry.dispose();
+      }
+    }
+    this.#swings = this.#swings.filter((swing) => swing.pivot !== pivot);
+    this.#tagCount = Math.max(0, this.#tagCount - 1);
+    return true;
   }
 
   getLastWishPosition(): THREE.Vector3 | null {
@@ -842,6 +883,7 @@ export class WishTree {
       snowClumps: this.#snowClumps,
       branches: this.#branchCurves,
       wishTags: this.#tagCount,
+      interactiveWishTags: this.#wishTargets.length,
       visibleWishAnchors: this.#frontWishAnchors.length,
       featuredWishAnchors: this.#featuredWishAnchors.length,
       lastWishWorld: this.#hasLastWish ? this.#lastWishPosition.toArray() : null,

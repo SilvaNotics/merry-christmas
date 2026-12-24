@@ -11,6 +11,7 @@ export const ANONYMOUS_NAME = 'A passer-by';
 const SEAL_COLORS = ['#9d332d', '#2f5f48', '#a27d41'];
 const HOVER_COPY: Record<SceneHotspot, string> = {
   glass: 'Glass · tap to shake the snow',
+  wish: 'Wish tag · click to read',
   crystal: 'Crystal · call down starlight',
   key: 'Winding key · play the carol',
   dial: 'Clock dial · chime the hour',
@@ -19,6 +20,7 @@ const HOVER_COPY: Record<SceneHotspot, string> = {
 };
 
 interface StoredWish {
+  id: string;
   name: string;
   text: string;
   color: string;
@@ -28,17 +30,29 @@ interface StoredWish {
 function sanitiseWishes(value: unknown): StoredWish[] {
   if (!Array.isArray(value)) return [];
   const out: StoredWish[] = [];
-  for (const item of value) {
+  const seen = new Set<string>();
+  for (let index = 0; index < value.length; index += 1) {
+    const item: unknown = value[index];
     if (!item || typeof item !== 'object') continue;
     const record = item as Partial<StoredWish>;
     if (typeof record.text !== 'string' || !record.text.trim()) continue;
+    const at = typeof record.at === 'number' && Number.isFinite(record.at) ? record.at : 0;
+    let id =
+      typeof record.id === 'string' && record.id.trim()
+        ? record.id.trim().slice(0, 64)
+        : `legacy-${at.toString(36)}-${index}`;
+    while (seen.has(id)) id = `${id}-${out.length}`;
+    seen.add(id);
     const storedName = typeof record.name === 'string' ? record.name.trim().slice(0, 10) : '';
     const name = !storedName || storedName === '路过的人' ? ANONYMOUS_NAME : storedName;
+    const color =
+      typeof record.color === 'string' && SEAL_COLORS.includes(record.color) ? record.color : SEAL_COLORS[0];
     out.push({
+      id,
       name,
       text: record.text.trim().slice(0, 48),
-      color: typeof record.color === 'string' ? record.color : SEAL_COLORS[0],
-      at: typeof record.at === 'number' ? record.at : 0,
+      color,
+      at,
     });
   }
   return out.slice(-MAX_STORED_WISHES);
@@ -63,6 +77,13 @@ export class UI {
   readonly #wishText = byId<HTMLTextAreaElement>('wish-text');
   readonly #wishCount = byId<HTMLElement>('wish-count');
   readonly #wishError = byId<HTMLElement>('wish-error');
+  readonly #wishLedgerOpen = byId<HTMLButtonElement>('wish-ledger-open');
+  readonly #wishHungCount = byId<HTMLElement>('wish-hung-count');
+  readonly #wishLedger = byId<HTMLDialogElement>('wish-ledger');
+  readonly #wishList = byId<HTMLOListElement>('wish-list');
+  readonly #wishEmpty = byId<HTMLElement>('wish-empty');
+  readonly #wishLedgerStatus = byId<HTMLElement>('wish-ledger-status');
+  readonly #wishNew = byId<HTMLButtonElement>('wish-new');
 
   #wishes: StoredWish[];
   #toastTimer = 0;
@@ -72,6 +93,7 @@ export class UI {
   #musicBusy = false;
   #postcardBusy = false;
   #tipHotspot: SceneHotspot | null = null;
+  #tipText = '';
 
   constructor(experience: Experience | null) {
     this.#experience = experience;
@@ -82,6 +104,7 @@ export class UI {
     window.addEventListener('experience:hover', this.#onHover);
     window.addEventListener('experience:hotspot', this.#onHotspot);
     this.#setActiveShot(experience?.getShotIndex() ?? 0);
+    this.#updateHungCount();
     this.#hintTimer = window.setTimeout(() => this.#hideHint(), 10_000);
   }
 
@@ -89,19 +112,30 @@ export class UI {
     const world = this.#experience?.world;
     if (!world?.addWishTag) return;
     for (const wish of this.#wishes) {
-      world.addWishTag({ name: wish.name, text: wish.text, color: wish.color }, { highlight: false });
+      world.addWishTag(
+        { id: wish.id, name: wish.name, text: wish.text, color: wish.color },
+        { highlight: false },
+      );
     }
   }
 
   #onHover = (event: Event): void => {
-    const detail = (event as CustomEvent<{ hotspot: SceneHotspot | 'none'; x: number; y: number }>).detail;
-    if (!detail || detail.hotspot === 'none' || this.#wishDialog.open) {
+    const detail = (
+      event as CustomEvent<{ hotspot: SceneHotspot | 'none'; wishId: string | null; x: number; y: number }>
+    ).detail;
+    if (!detail || detail.hotspot === 'none' || this.#wishDialog.open || this.#wishLedger.open) {
       this.#hideTip();
       return;
     }
-    if (detail.hotspot !== this.#tipHotspot) {
+    let copy = HOVER_COPY[detail.hotspot];
+    if (detail.hotspot === 'wish' && detail.wishId) {
+      const wish = this.#wishes.find((item) => item.id === detail.wishId);
+      if (wish) copy = `Wish from ${wish.name} · click to read`;
+    }
+    if (copy !== this.#tipText) {
       this.#tipHotspot = detail.hotspot;
-      this.#sceneTip.textContent = HOVER_COPY[detail.hotspot];
+      this.#tipText = copy;
+      this.#sceneTip.textContent = copy;
     }
     this.#sceneTip.classList.add('is-visible');
     const tipWidth = this.#sceneTip.offsetWidth || 220;
@@ -111,9 +145,14 @@ export class UI {
   };
 
   #onHotspot = (event: Event): void => {
-    const kind = (event as CustomEvent<{ hotspot: Exclude<SceneHotspot, 'glass'> }>).detail?.hotspot;
+    const detail = (event as CustomEvent<{ hotspot: Exclude<SceneHotspot, 'glass'>; wishId: string | null }>).detail;
+    const kind = detail?.hotspot;
     if (!kind) return;
     this.#hideHint();
+    if (kind === 'wish') {
+      if (detail.wishId) this.#showLedger(detail.wishId);
+      return;
+    }
     if (kind === 'key') {
       void this.#onMusicToggle();
       return;
@@ -130,6 +169,7 @@ export class UI {
 
   #hideTip(): void {
     this.#tipHotspot = null;
+    this.#tipText = '';
     this.#sceneTip.classList.remove('is-visible');
   }
 
@@ -157,8 +197,25 @@ export class UI {
     for (const button of queryAll<HTMLButtonElement>('[data-wish-close]')) {
       button.addEventListener('click', () => this.#wishDialog.close('cancel'));
     }
+    for (const button of queryAll<HTMLButtonElement>('[data-ledger-close]')) {
+      button.addEventListener('click', () => this.#wishLedger.close('done'));
+    }
     this.#wishDialog.addEventListener('click', (event) => {
       if (event.target === this.#wishDialog) this.#wishDialog.close('cancel');
+    });
+    this.#wishLedger.addEventListener('click', (event) => {
+      if (event.target === this.#wishLedger) this.#wishLedger.close('done');
+    });
+    this.#wishDialog.addEventListener('close', () => this.#clearWishForm());
+    this.#wishLedger.addEventListener('close', () => {
+      this.#wishLedgerStatus.textContent = '';
+    });
+    this.#wishLedgerOpen.addEventListener('click', () => {
+      this.#showLedger();
+    });
+    this.#wishNew.addEventListener('click', () => {
+      this.#wishLedger.close('new');
+      this.#openWishDialog();
     });
     this.#wishText.addEventListener('input', () => {
       this.#updateWishCount();
@@ -250,16 +307,30 @@ export class UI {
     }
   }
 
+  #clearWishForm(): void {
+    this.#wishForm.reset();
+    this.#wishName.value = '';
+    this.#wishText.value = '';
+    this.#setWishError('');
+    this.#updateWishCount();
+  }
+
   #openWishDialog(): void {
     if (this.#wishDialog.open) return;
     this.#hideTip();
-    this.#wishForm.reset();
-    const lastName = this.#wishes.length > 0 ? this.#wishes[this.#wishes.length - 1].name : '';
-    this.#wishName.value = lastName === ANONYMOUS_NAME ? '' : lastName;
-    this.#setWishError('');
-    this.#updateWishCount();
+    // Always start with truly empty, editable fields. Old wishes live in the
+    // ledger; they are never injected as values or autofill into this form.
+    this.#clearWishForm();
     this.#wishDialog.showModal();
     this.#wishText.focus({ preventScroll: true });
+  }
+
+  #newWishId(): string {
+    const random =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+    return `wish-${Date.now().toString(36)}-${random}`;
   }
 
   #submitWish(event: SubmitEvent): void {
@@ -272,20 +343,26 @@ export class UI {
     }
     const rawName = this.#wishName.value.replace(/\s+/g, ' ').trim().slice(0, 10);
     const wish: StoredWish = {
+      id: this.#newWishId(),
       name: rawName || ANONYMOUS_NAME,
       text,
       color: SEAL_COLORS[this.#wishes.length % SEAL_COLORS.length],
       at: Date.now(),
     };
-    const next = [...this.#wishes, wish].slice(-MAX_STORED_WISHES);
+    const combined = [...this.#wishes, wish];
+    const evicted = combined.slice(0, Math.max(0, combined.length - MAX_STORED_WISHES));
+    for (const old of evicted) this.#experience?.world.removeWishTag?.(old.id);
+    const next = combined.slice(-MAX_STORED_WISHES);
     const saved = safeStorage.set(WISH_STORAGE_KEY, next);
     this.#wishes = next;
-    this.#experience?.world.addWishTag?.({ name: wish.name, text: wish.text, color: wish.color }, { highlight: true });
+    this.#experience?.world.addWishTag?.(
+      { id: wish.id, name: wish.name, text: wish.text, color: wish.color },
+      { highlight: true },
+    );
     const focused = this.#experience?.focusLastWish() ?? false;
     this.#wishDialog.close('submitted');
-    this.#wishForm.reset();
-    this.#updateWishCount();
-    this.#setWishError('');
+    this.#clearWishForm();
+    this.#updateHungCount();
     this.#hideHint();
     this.#showToast(
       saved
@@ -293,6 +370,75 @@ export class UI {
         : 'Wish hung, but this browser would not save it.',
       saved ? 1900 : 3400,
     );
+  }
+
+  #updateHungCount(): void {
+    this.#wishHungCount.textContent = String(this.#wishes.length);
+    this.#wishLedgerOpen.hidden = this.#wishes.length === 0;
+  }
+
+  #showLedger(selectedId: string | null = null): void {
+    if (this.#wishDialog.open) this.#wishDialog.close('ledger');
+    this.#hideTip();
+    const selected = this.#wishes.some((wish) => wish.id === selectedId) ? selectedId : null;
+    this.#renderLedger(selected);
+    this.#wishLedgerStatus.textContent = '';
+    if (!this.#wishLedger.open) this.#wishLedger.showModal();
+    if (selected) {
+      this.#wishList.querySelector<HTMLElement>('.wish-entry.is-current')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  #renderLedger(selectedId: string | null): void {
+    this.#wishList.replaceChildren();
+    const wishes = [...this.#wishes].reverse();
+    this.#wishEmpty.hidden = wishes.length > 0;
+    this.#wishList.hidden = wishes.length === 0;
+    for (const wish of wishes) {
+      const item = document.createElement('li');
+      item.className = wish.id === selectedId ? 'wish-entry is-current' : 'wish-entry';
+      item.dataset.wishId = wish.id;
+      const ribbon = document.createElement('span');
+      ribbon.className = 'wish-entry__ribbon';
+      ribbon.style.backgroundColor = wish.color;
+      ribbon.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('p');
+      text.className = 'wish-entry__text';
+      text.textContent = `“${wish.text}”`;
+      const row = document.createElement('div');
+      row.className = 'wish-entry__row';
+      const name = document.createElement('span');
+      name.className = 'wish-entry__name';
+      name.textContent = `— ${wish.name}`;
+      const take = document.createElement('button');
+      take.type = 'button';
+      take.className = 'wish-take';
+      take.dataset.wishRemove = wish.id;
+      take.textContent = 'Take down';
+      take.setAttribute('aria-label', `Take down the wish from ${wish.name}`);
+      take.addEventListener('click', () => this.#takeDownWish(wish.id));
+      row.append(name, take);
+      item.append(ribbon, text, row);
+      this.#wishList.append(item);
+    }
+  }
+
+  #takeDownWish(id: string): void {
+    const wish = this.#wishes.find((item) => item.id === id);
+    if (!wish) return;
+    const next = this.#wishes.filter((item) => item.id !== id);
+    this.#wishes = next;
+    this.#experience?.world.removeWishTag?.(id);
+    const saved = safeStorage.set(WISH_STORAGE_KEY, next);
+    this.#updateHungCount();
+    this.#renderLedger(null);
+    this.#wishLedgerStatus.textContent = saved
+      ? 'Wish taken down.'
+      : 'Wish taken down for now. This browser will not remember it.';
+    const nextFocus =
+      this.#wishList.querySelector<HTMLButtonElement>('.wish-take') ??
+      this.#wishLedger.querySelector<HTMLButtonElement>('#wish-ledger-close');
+    nextFocus?.focus({ preventScroll: true });
   }
 
   #updateWishCount(): void {

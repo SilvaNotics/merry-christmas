@@ -11,10 +11,10 @@ Iteration: Pass 4 — performance, six direct hotspots and front-facing wish tag
 | TypeScript | `tsc --noEmit` | Pass, 0 diagnostics |
 | Production build | `vite build` | Pass; JS ≈ 784 kB / 207 kB gzip, CSS ≈ 15 kB / 4.3 kB gzip |
 | Design contract lint | `designmd lint DESIGN.md` | Pass: 0 errors, 8 orphaned-token warnings (see below) |
-| Full E2E suite, Pass 4 | `playwright test` (Chrome, 1 worker, SwiftShader) | **8 passed** in 2.7 min |
+| Full E2E suite, Pass 4 + wish follow-up | `playwright test` (Chrome, 1 worker, SwiftShader) | **8 passed** in 2.3 min |
 | Minimal HUD | `shell.spec.ts` | No `h1` or title block; desktop 1440×900 and mobile 390×844; no overflow; controls reachable |
 | WebGL | `webgl.spec.ts` | Non-blank canvas on high and low tiers; zero console errors |
-| Interactions | `interactions.spec.ts` | Camera poses; glass shake by button and click; hover label and click for crystal, key, fir, pond, dial; key-hotspot music start/stop; music icon start/stop; wish validation, save, focus, restore; storage-blocked fallback; 1600×1000 PNG postcard download; mobile wish sheet |
+| Interactions | `interactions.spec.ts` | Camera poses; glass shake by button and click; hover label and click for crystal, key, fir, pond, dial; key-hotspot music start/stop; music icon start/stop; wish fields cleared with select-all/backspace and blank on reopen; validation, save, focus, restore; ledger via `Your tags`; hover/click on the 3D wish tag; full-text reading; take-down clears tag, storage and audit counts; storage-blocked fallback; 1600×1000 PNG postcard download; mobile wish sheet |
 | Final visual review | local captures listed below | Hover tip readable; centered Mira tag visible in front of the boughs with dark ink; postcard title/subtitle do not collide |
 
 The headless browser uses SwiftShader software WebGL, so its frame rate is not a hardware performance claim. Headless runs establish correctness, visual inspection and structural counts. Camera moves are polled after rendered frames; the first interaction test has a 180 s software-rendering budget. On that software renderer the adaptive guard demonstrably steps DPR down and then turns bloom off, while the overview still rendered correctly with zero errors.
@@ -76,6 +76,14 @@ The automated interaction flow moves the real mouse to projected hotspot centres
 - `Experience.focusLastWish()` sets shot 1, releases interaction, and eases the camera over 0.85 s (or snaps under reduced motion) to a position offset `(0.34, 0.26, 5.35) × fit` from the new tag, where `fit = max(1, min(1.5, 0.95 / aspect))`; the controls target is the tag itself, so it settles at screen centre. E2E verifies the shot index changes to 1 and the tween finishes. Toast: `Your wish is on the front bough.`
 - Restored visitor wishes also use the prominent featured-anchor path, so reloaded walls of tags remain on the front boughs; only the fresh one gets the halo/pop.
 
+### Wish form editing, reading and taking down (follow-up)
+
+- **Blank by design:** `Leave a wish` resets the form through `#clearWishForm()` on open, after submit and on the dialog's `close` event. The previous signer is never inserted, placeholders are removed, and the form/name opt out of autocomplete. The test types a temporary name and sentence, selects all in each field and presses Backspace: both values return to empty and the counter returns to `0/48`. Reopening after reload also starts blank.
+- **Stable visitor records:** each stored wish now carries an `id` alongside `name`, `text`, `color`, `at`. Legacy records without an id are assigned deterministic ids on load; colours outside the seal palette fall back to vermilion. Storage still keeps the latest eight.
+- **Read:** visitor tag planes are real raycast targets. Hovering one shows `Wish from <name> · click to read`; clicking it opens the `Hung on the fir` ledger with that entry highlighted. `Your tags (N)` in the writing sheet opens the same ledger without hunting for a tag. Each entry renders the full wish and signer with `textContent` (never as HTML).
+- **Take down:** each ledger entry exposes `Take down`. It removes the tag pivot from the scene, disposes only that tag's texture, plane material and per-tag geometries, filters its swing, decrements the tag count and clears its id from the raycast targets. Storage is rewritten; blocked storage still removes the tag for this session and says it will not be remembered. Hanging a ninth wish also takes down the evicted oldest tag. Starter scenery tags have no id and are not listed or removable.
+- **Verified:** focused test passed in 27.6 s; full 8-test suite passed in 2.3 min. The wish test checks ledger via link, hover/click of the restored 3D tag, highlighted full-text entry, status `Wish taken down.`, audit `wishTags` back to 2 and `interactiveWishTags` 0, stored text gone and the hidden `Your tags (0)` link. Ledger desktop/mobile captures inspected (`wish-ledger-final.png`, `wish-ledger-mobile.png`, `wish-mobile.png`).
+
 ### Audio, storage, postcard
 
 - Music: original 3/4, 92 bpm, G-major 16-bar music-box arrangement of *We Wish You a Merry Christmas*, scheduled with Web Audio; no audio downloads. Key hotspot, icon and keyboard activation all route through the same toggle.
@@ -110,5 +118,6 @@ All files below live in git-ignored `docs/screenshots/`. They are regenerated wi
 - `hotspot-hover.png` — crystal hover label over the overview
 - `wish-focused.png` — after submitting the Mira wish: centered readable tag over the upper fir, toast visible
 - `wish-mobile.png` — wish sheet at 390×844 (when regenerated by a mobile run)
+- `wish-focus-final.png`, `wish-hover-final.png`, `wish-ledger-final.png`, `wish-ledger-mobile.png` — final wish placement, tag hover label and readable ledger on desktop and mobile
 
 `.gitignore` excludes `docs/screenshots/`, `dist/`, `test-results/`, `playwright-report/` and other build outputs. Earlier PNG history remains in old Git commits; the current tree and all future commits track only text/source/design files and lockfiles.

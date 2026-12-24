@@ -8,7 +8,12 @@ import type { WishTagInput } from './utils/textures';
 import { clamp, easeInOutCubic } from './utils/math';
 
 export const SHOT_COUNT = 4;
-export type SceneHotspot = 'glass' | 'crystal' | 'key' | 'dial' | 'fir' | 'pond';
+export type SceneHotspot = 'glass' | 'wish' | 'crystal' | 'key' | 'dial' | 'fir' | 'pond';
+export type EffectHotspot = Exclude<SceneHotspot, 'glass' | 'wish'>;
+export interface SceneHit {
+  kind: SceneHotspot | 'none';
+  wishId?: string;
+}
 
 export interface WorldShotPose {
   position: [number, number, number];
@@ -31,10 +36,12 @@ export interface ExperienceWorld {
   getShotPose(index: number): WorldShotPose;
   update(dt: number, elapsed: number, camera: THREE.Camera): void;
   shake?(energy: number): void;
-  handleTap?(raycaster: THREE.Raycaster): SceneHotspot | 'none';
-  triggerHotspot?(kind: Exclude<SceneHotspot, 'glass'>): void;
+  handleTap?(raycaster: THREE.Raycaster): SceneHit;
+  triggerHotspot?(kind: EffectHotspot): void;
   getHotspotWorldPosition?(kind: SceneHotspot): THREE.Vector3 | null;
   addWishTag?(input: WishTagInput, options?: { highlight?: boolean; prominent?: boolean }): boolean;
+  removeWishTag?(id: string): boolean;
+  getWishWorldPosition?(id: string): THREE.Vector3 | null;
   getLastWishPosition?(): THREE.Vector3 | null;
   windKey?(): void;
   onQualityChanged?(quality: QualitySettings): void;
@@ -366,13 +373,25 @@ export class Experience {
     };
   }
 
+  /** Client-space centre of a visitor wish tag, used for hover hit-testing tests. */
+  getWishScreenPoint(id: string): { x: number; y: number } | null {
+    const point = this.world.getWishWorldPosition?.(id);
+    if (!point) return null;
+    const projected = point.clone().project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + (projected.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-projected.y * 0.5 + 0.5) * rect.height,
+    };
+  }
+
   windKey(): void {
     this.world.windKey?.();
   }
 
-  #activateHotspot(kind: Exclude<SceneHotspot, 'glass'>): void {
-    this.world.triggerHotspot?.(kind);
-    window.dispatchEvent(new CustomEvent('experience:hotspot', { detail: { hotspot: kind } }));
+  #activateHotspot(kind: EffectHotspot | 'wish', wishId: string | null = null): void {
+    if (kind !== 'wish') this.world.triggerHotspot?.(kind);
+    window.dispatchEvent(new CustomEvent('experience:hotspot', { detail: { hotspot: kind, wishId } }));
   }
 
   shake(energy = 1): void {
@@ -491,9 +510,9 @@ export class Experience {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.#ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this.#raycaster.setFromCamera(this.#ndc, this.camera);
-    const result = this.world.handleTap?.(this.#raycaster) ?? 'none';
-    if (result === 'glass') this.shake(1);
-    else if (result !== 'none') this.#activateHotspot(result);
+    const hit = this.world.handleTap?.(this.#raycaster) ?? { kind: 'none' as const };
+    if (hit.kind === 'glass') this.shake(1);
+    else if (hit.kind !== 'none') this.#activateHotspot(hit.kind, hit.wishId ?? null);
     if (event.pointerType === 'mouse') this.#updateHover(event.clientX, event.clientY);
   };
 
@@ -517,18 +536,25 @@ export class Experience {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.#raycaster.setFromCamera(this.#ndc, this.camera);
-    const hotspot = this.world.handleTap?.(this.#raycaster) ?? 'none';
+    const hit = this.world.handleTap?.(this.#raycaster) ?? { kind: 'none' as const };
+    const hotspot = hit.kind;
     if (hotspot !== this.#hoveredHotspot) {
       this.#hoveredHotspot = hotspot;
       this.renderer.domElement.style.cursor = hotspot === 'none' ? 'grab' : 'pointer';
     }
-    window.dispatchEvent(new CustomEvent('experience:hover', { detail: { hotspot, x: clientX, y: clientY } }));
+    window.dispatchEvent(
+      new CustomEvent('experience:hover', {
+        detail: { hotspot, wishId: hit.wishId ?? null, x: clientX, y: clientY },
+      }),
+    );
   }
 
   #clearHover(): void {
     this.#hoveredHotspot = 'none';
     this.renderer.domElement.style.cursor = '';
-    window.dispatchEvent(new CustomEvent('experience:hover', { detail: { hotspot: 'none', x: 0, y: 0 } }));
+    window.dispatchEvent(
+      new CustomEvent('experience:hover', { detail: { hotspot: 'none', wishId: null, x: 0, y: 0 } }),
+    );
   }
 
   #onContextLost = (event: Event): void => {
