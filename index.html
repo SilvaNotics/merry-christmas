@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#06100e" />
+    <meta
+      name="description"
+      content="绮窗 — 一只玻璃钟罩里的圣诞夜。拖拽环视微缩冬夜小镇，摇落一场雪，写一张挂在星愿树上的心愿签。"
+    />
+    <meta property="og:title" content="绮窗 · La Nuit de Verre & d’Or" />
+    <meta
+      property="og:description"
+      content="十二月的风停在窗外。玻璃罩里，一座小城正亮着灯。"
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>绮窗 · La Nuit de Verre &amp; d’Or</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#story">跳到故事</a>
+
+    <div id="app" data-ready="false">
+      <div id="scene-root" aria-hidden="true">
+        <div class="scene-placeholder"></div>
+      </div>
+      <div class="stage-grain" aria-hidden="true"></div>
+      <div class="frame" aria-hidden="true">
+        <span class="frame__corner frame__corner--tl"></span>
+        <span class="frame__corner frame__corner--tr"></span>
+        <span class="frame__corner frame__corner--bl"></span>
+        <span class="frame__corner frame__corner--br"></span>
+      </div>
+
+      <header id="topbar" class="topbar">
+        <a class="wordmark" href="#top" aria-label="绮窗，回到页面顶部">
+          <svg class="wordmark__star" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 1.5c.9 7.9 6.6 13.6 14.5 14.5C22.6 16.9 16.9 22.6 16 30.5 15.1 22.6 9.4 16.9 1.5 16 9.4 15.1 15.1 9.4 16 1.5Z" />
+          </svg>
+          <span class="wordmark__name">Vingt-Cinq</span>
+          <span class="wordmark__rule" aria-hidden="true"></span>
+          <span class="wordmark__sub">Atelier de Noël</span>
+        </a>
+        <p class="issue">Un conte de Noël <span aria-hidden="true">◆</span> 24 décembre MMXXVI</p>
+        <nav class="utilities" aria-label="页面工具">
+          <button id="music-toggle" class="utility" type="button" aria-pressed="false" aria-label="打开音乐盒">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 17.2V6.4l9-2.2v10.9" />
+              <ellipse cx="6.4" cy="17.4" rx="2.7" ry="2.1" />
+              <ellipse cx="15.4" cy="15.2" rx="2.7" ry="2.1" />
+            </svg>
+            <span class="utility__text" id="music-label">音乐盒 · 关</span>
+          </button>
+          <button id="postcard-button" class="utility" type="button" aria-label="保存一张节日明信片">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5.5" width="18" height="13" rx=".6" />
+              <path d="M3 16.5 8.3 11l4.1 4.1 2.6-2.5 5.1 4.4M16.3 8.8h.01" />
+            </svg>
+            <span class="utility__text">留影</span>
+          </button>
+        </nav>
+      </header>
+
+      <main id="story" class="editorial">
+        <div class="eyebrow">
+          <span>La Nuit de Noël</span>
+          <span class="eyebrow__rule" aria-hidden="true"></span>
+          <span>N° 25</span>
+        </div>
+        <h1>
+          <span class="h1__cn">绮窗</span>
+          <span class="h1__fr" lang="fr">La Nuit de Verre <em>&amp; d’Or</em></span>
+        </h1>
+        <p id="chapter-caption" class="lede">
+          十二月的风停在窗外。<br />玻璃罩里，一座小城正亮着灯。
+        </p>
+        <div class="story-actions">
+          <button id="wish-open" class="wish-cta" type="button">
+            <span>写一张心愿签</span>
+            <svg viewBox="0 0 26 12" aria-hidden="true"><path d="M0 6h23M18 1l5 5-5 5" /></svg>
+          </button>
+          <p class="edition">Édition de Noël<br /><span>25 · XII · MMXXVI</span></p>
+        </div>
+      </main>
+
+      <nav id="shots" class="shots" aria-label="场景章节">
+        <button class="shot" type="button" data-shot="0" aria-current="true">
+          <span class="shot__num">01</span><span class="shot__name">雪夜</span>
+        </button>
+        <button class="shot" type="button" data-shot="1">
+          <span class="shot__num">02</span><span class="shot__name">星愿树</span>
+        </button>
+        <button class="shot" type="button" data-shot="2">
+          <span class="shot__num">03</span><span class="shot__name">镜湖</span>
+        </button>
+        <button class="shot" type="button" data-shot="3">
+          <span class="shot__num">04</span><span class="shot__name">灯火人家</span>
+        </button>
+      </nav>
+
+      <p id="shop-window-label" class="shop-label" aria-hidden="true">
+        <span>Vitrine N° 25</span><i></i><span>Ouverte jusqu’à l’aube</span>
+      </p>
+
+      <div class="scene-notes">
+        <p class="gesture-hint">拖拽环视 <span aria-hidden="true">·</span> 滚轮靠近</p>
+        <button id="snow-shake" class="snow-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M8.5 3.4 12 6.6l3.5-3.2M8.5 20.6 12 17.4l3.5 3.2M2.8 10.2l4.5 1.7-1.7 4.4M21.2 13.8l-4.5-1.7 1.7-4.4" />
+          </svg>
+          <span>摇落一场雪</span>
+        </button>
+      </div>
+
+      <button id="globe-hit" class="sr-only" type="button">摇动玻璃钟罩，让雪落下来</button>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <dialog id="wish-dialog" class="wish-dialog" aria-labelledby="wish-title" aria-describedby="wish-note">
+        <form id="wish-form" class="wish-card" novalidate>
+          <button class="wish-card__close" type="button" data-wish-close aria-label="关闭心愿签">
+            <span aria-hidden="true">×</span>
+          </button>
+          <p class="wish-card__kicker">Billet de vœu <span aria-hidden="true">◆</span> N° 25</p>
+          <h2 id="wish-title">留一句话，<br />挂在冬夜的树上。</h2>
+          <p id="wish-note" class="wish-card__note">它只留在你的浏览器里，像一张夹进书页的纸签。</p>
+          <label class="field">
+            <span class="field__label">怎么称呼你 <small>可不填，至多 10 字</small></span>
+            <input id="wish-name" name="name" type="text" maxlength="10" autocomplete="nickname" placeholder="一位路过的人" />
+          </label>
+          <label class="field">
+            <span class="field__label">你的愿望 <small><span id="wish-count">0</span> / 48</small></span>
+            <textarea id="wish-text" name="wish" rows="3" maxlength="48" required placeholder="愿冬夜有灯，归途有雪。"></textarea>
+          </label>
+          <fieldset class="seal-picker">
+            <legend>选一枚火漆</legend>
+            <label><input type="radio" name="seal" value="ruby" checked /><span class="seal seal--ruby"></span><span>石榴红</span></label>
+            <label><input type="radio" name="seal" value="gold" /><span class="seal seal--gold"></span><span>陈金</span></label>
+            <label><input type="radio" name="seal" value="pine" /><span class="seal seal--pine"></span><span>松针绿</span></label>
+          </fieldset>
+          <p id="wish-error" class="wish-card__error" role="alert" aria-live="assertive"></p>
+          <div class="wish-card__actions">
+            <button class="wish-card__cancel" type="button" data-wish-close>先不写了</button>
+            <button class="wish-card__submit" type="submit">系上枝头 <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </dialog>
+
+      <div id="loader" class="loader" role="status" aria-live="polite">
+        <div class="loader__inner">
+          <span class="loader__num">25</span>
+          <span class="loader__fr">La Nuit de Verre &amp; d’Or</span>
+          <span class="loader__cn">正在点亮第 25 号橱窗</span>
+          <span class="loader__line" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="noscript">
+        <p>绮窗需要 JavaScript 才能点亮。</p>
+        <p>请启用 JavaScript 后刷新页面，或阅读上方故事。</p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+

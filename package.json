@@ -1,0 +1,30 @@
+{
+  "name": "qichuang-winter-window",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "绮窗 — an editorial Three.js Christmas bell-jar diorama.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "verify": "tsc --noEmit && vite build && playwright test"
+  },
+  "dependencies": {
+    "@fontsource/italiana": "^5.3.1",
+    "@fontsource/karla": "^5.3.1",
+    "@fontsource/noto-sans-sc": "^5.3.2",
+    "@fontsource/zcool-xiaowei": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
