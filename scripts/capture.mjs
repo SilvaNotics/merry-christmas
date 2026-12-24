@@ -14,6 +14,7 @@ const height = Number(args.get('h') ?? 900);
 const out = args.get('out') ?? 'docs/screenshots/shell.png';
 const wait = Number(args.get('wait') ?? 1800);
 const reducedMotion = args.has('reduced') && args.get('reduced') !== 'false';
+const shot = args.get('shot');
 
 await fs.mkdir(path.dirname(out), { recursive: true });
 const browser = await chromium.launch({
@@ -35,8 +36,13 @@ page.on('pageerror', (error) => errors.push(error.message));
 
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
+if (shot !== undefined) {
+  await page.waitForFunction(() => Boolean(window.__EXPERIENCE__), null, { timeout: 30_000 });
+  await page.evaluate((index) => {
+    window.__EXPERIENCE__.setShot(Number(index), { immediate: true });
+  }, shot);
+}
 await page.waitForTimeout(wait);
 await page.screenshot({ path: out, fullPage: false });
 console.log(JSON.stringify({ out: path.resolve(out), width, height, errors }, null, 2));
 await browser.close();
-

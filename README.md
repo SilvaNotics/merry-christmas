@@ -1,0 +1,86 @@
+# The Twenty-Fifth Hour
+
+A hand-built Christmas diorama made with Three.js: a brass winter orrery under a glass bell, left on a walnut table at midnight. Inside the glass, a complete miniature town glows — a 52,000-needle wishing fir, four shop houses, a Gothic chapel, skaters on a frozen pond, three street lamps, drifting snow, chimney smoke, and tiny wish tags hung by visitors.
+
+Everything in the scene is modelled and textured in code. No GLB, HDRI, downloaded texture, or stock illustration is loaded at runtime.
+
+![The Twenty-Fifth Hour — overview](./docs/screenshots/scene-v3.png)
+
+## Run it
+
+```bash
+pnpm install
+pnpm dev        # http://127.0.0.1:5173
+pnpm build
+pnpm preview    # http://127.0.0.1:4173
+```
+
+Append `?quality=low` (or `?quality=medium`) to force a lighter tier. The default tier is chosen from the device; medium is also used for mobile or `prefers-reduced-motion` visitors. When frame time stays high, the experience reduces pixel ratio before touching scene density.
+
+## What you can do
+
+- **Orbit** — drag to walk around the glass, scroll to zoom; the globe never passes through the tabletop.
+- **Four views** — the edge dots ease between overview, the wishing fir, the frozen lake, and the shop row. Every view is a real camera move through the diorama.
+- **Shake the snow** — tap the glass or the snow icon. A pulse runs through the falling flakes and the light on the snow.
+- **Hang a wish** — open 许愿, write up to 48 characters, and add an optional name. The paper tag is drawn into a canvas texture, tied to a bough, and saved on this device. If storage is unavailable the tag still hangs and the toast says it was not saved.
+- **Music** — the music icon starts an original D-major music-box waltz synthesised with the Web Audio API. No audio file is downloaded.
+- **Postcard** — the postcard icon exports a 1600×1000 paper-bordered print of the current view, signed 圣诞快乐.
+- **Keyboard** — Escape closes the wish dialog; standard focus rings are kept on every control.
+
+## Model inventory
+
+| Part | What is actually modelled |
+| --- | --- |
+| Vessel | Turned walnut plinth with stepped profile, three brass torus bands, 84 brass beads, front clock with readable Arabic markers and real hour/minute/second hands, winding key, plinth plaque, graduated horizon ring, separate meridian arch with hour ticks, Fresnel glass shader, faceted crystal finial |
+| Wishing fir | Recursive branch skeleton, seven roots, instanced needle blades (52k high / 36k medium / 21k low), frosted tip colour, 138 snow clumps, split velvet ribbon spiral, brass bead garland, 154-shader-bulb lights in three strands, 39 glass and metal ornaments, pressed-glass stars, beaded garlands, crown star with halo, six wrapped gifts |
+| Chapel | Pointed-arch door and windows, two lancets, rose window, buttresses, tower with louvres and slate spire, snow caps, gold cross, warm door glow |
+| Four shop houses | Individually proportioned panelled facades: half-timber gables, window casements, shutters, flower boxes with winter greenery and berries, pointed doors, painted signs (CONFISERIE / HORLOGERIE / LIBRAIRIE / CHOCOLAT), striped awnings, brick chimneys, snow roofs, icicles, window halos |
+| Terrain | Polar height-field snow with noise banks, procedural snow normal map, 520 frozen glints, oval ice pond with crack and skate-trail textures, snow-banked rim, cobblestone path with raised edging, three Victorian lamps with scroll arms and warm pools |
+| Life | Two stylised skaters tracing elliptical paths with body lean and arm swing; smoke points above chimneys; 1500 software-simulated six-armed snowflakes that loop inside the dome |
+| Stage | Procedural `RoomEnvironment` reflections, painted pine-green backdrop, paper-grain moon, out-of-focus lamp discs, walnut table with brass lip, warm key / cold moon rim / shadow-casting spot |
+
+Run `window.__EXPERIENCE__.audit()` in the browser console to read live counts for needles, ornaments, houses, windows, lights, snowflakes, and quality tier.
+
+## Interaction and rendering architecture
+
+- `src/main.ts` boots the DOM, experience, UI, and audio.
+- `src/experience/Experience.ts` owns the renderer, HDR composer, orbit controls, camera tweening, raycast shake, resize handling, adaptive DPR, and the public `__EXPERIENCE__` handle.
+- `src/experience/World.ts` composes the procedural sets: `Stage`, `SnowGlobe`, `Terrain`, `Architecture`, `WishTree`, `Skaters`, `Weather`.
+- `src/experience/post.ts` is a floating-point `EffectComposer` with optional UnrealBloom, output pass, and a filmic split-tone / vignette / grain grade.
+- `src/experience/materials/factory.ts` and `utils/textures.ts` build the whole material library from 2D canvases and shader code.
+- `src/ui/MusicBox.ts` is a small Web Audio sequencer and convolution-style synthetic room; `src/ui/Postcard.ts` composites the live frame into a downloadable print; `utils/storage.ts` guards localStorage access.
+- Fonts are bundled locally: Karla and Noto Sans SC for HUD, Italiana for the printed postcard title.
+
+## Quality, tests, and accessibility
+
+```bash
+pnpm typecheck
+pnpm build
+pnpm test:e2e
+pnpm design:lint
+pnpm verify
+```
+
+Playwright runs Chromium against the built preview. WebGL uses SwiftShader in headless CI, so the full suite is intentionally given long timeouts. The suite covers the minimal HUD, mobile layout, WebGL output with zero console errors, camera transitions, shake, music toggle, wish persistence and fallback, and postcard export.
+
+`DESIGN.md` at the repository root is the machine-readable design contract (validated by `@google/design.md`). [`docs/DESIGN.md`](./docs/DESIGN.md) records the direction, references, rejected v1, and quality bar. [`docs/QA.md`](./docs/QA.md) records measured acceptance evidence. [`docs/OPTIMIZATION_LOG.md`](./docs/OPTIMIZATION_LOG.md) keeps the critique-and-revision history; each visual pass must name what it rejects in the previous one.
+
+## Project skills
+
+This project carries two local skill files used during the build:
+
+- `.dsh/skills/frontend-design` — Anthropic's frontend design guidance, kept with its licence.
+- `.dsh/skills/design-md` — the design-contract workflow, with its source noted in `SOURCE.md`.
+
+## Reference shelf
+
+Method references (all original work; nothing copied into the scene):
+
+- [Diptyque — Une Nuit de Cire et d’Or](https://exhibition-magazine.com/projects/diptyque-noel-2025) — paper layers and small warm lights.
+- [Kensington Palace Christmas — Owl’n’Wolf](https://www.owlnwolf.com/projects/kensington-palace-christmas) — deep negative space.
+- [Dior Saks — Carousel of Dreams, Studio McGuire](https://www.studiomcguire.com/diorsaks) — miniature spectacle and craft density.
+- [Dior Montaigne — Dune(s) Corp.](https://dunescorporation.fr/midnight-dior) — tiered points of light.
+- [Rimowa Railway — Playlab](https://frameweb.com/project/rimowa-railway-for-holiday-25) — toy-scale motion and starry rigging.
+- [Codrops — transparent glass and plastic in Three.js](https://tympanus.net/codrops/2021/10/27/creating-the-effect-of-transparent-glass-and-plastic-in-three-js/) — edges and reflections carry glass.
+- [Codrops — procedural geometry with Three.js and WebGPU](https://tympanus.net/codrops/2026/08/11/exploring-procedural-geometry-with-three-js-and-webgpu/) — environment as light, restrained glow.
+- [Google Labs — design.md](https://github.com/google-labs-code/design.md) — design-contract format and linter.

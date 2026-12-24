@@ -1,0 +1,300 @@
+const NOTE_INDEX: Record<string, number> = {
+  C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11,
+};
+
+function midi(note: string): number {
+  const match = /^([A-G]#?)(-?\d)$/.exec(note);
+  if (!match) return 0;
+  return 12 * (Number(match[2]) + 1) + NOTE_INDEX[match[1]];
+}
+
+function freq(m: number): number {
+  return 440 * Math.pow(2, (m - 69) / 12);
+}
+
+interface NoteEvent {
+  beat: number;
+  note: string;
+  beats: number;
+  level: number;
+  voice: 'melody' | 'bass' | 'chime';
+}
+
+// An original 16-bar winter waltz, written for this music box. D major, 3/4.
+const MELODY: Array<[string, number]> = [
+  ['D5', 2], ['A4', 1],
+  ['F#5', 2], ['E5', 1],
+  ['D5', 1], ['B4', 1], ['A4', 1],
+  ['B4', 2], ['A4', 1],
+  ['D5', 2], ['A4', 1],
+  ['G5', 2], ['F#5', 1],
+  ['E5', 1], ['D5', 1], ['B4', 1],
+  ['A4', 2], ['-', 1],
+  ['B5', 2], ['A5', 1],
+  ['F#5', 2], ['D5', 1],
+  ['E5', 1], ['F#5', 1], ['G5', 1],
+  ['A5', 2], ['F#5', 1],
+  ['E5', 1], ['D5', 1], ['B4', 1],
+  ['A4', 1], ['B4', 1], ['D5', 1],
+  ['E5', 1], ['C#5', 1], ['A4', 1],
+  ['D5', 2], ['-', 1],
+];
+
+const BASS = ['D3', 'B2', 'G2', 'A2', 'D3', 'G2', 'C#3', 'A2', 'B2', 'D3', 'C#3', 'A2', 'B2', 'G2', 'A2', 'D3'];
+const CHORDS: string[][] = [
+  ['F#4', 'A4'], ['D4', 'F#4'], ['B3', 'D4'], ['C#4', 'E4'],
+  ['F#4', 'A4'], ['B3', 'D4'], ['G3', 'B3'], ['E4', 'A4'],
+  ['D4', 'F#4'], ['F#4', 'A4'], ['A3', 'E4'], ['C#4', 'E4'],
+  ['G3', 'B3'], ['D4', 'G4'], ['A3', 'E4'], ['F#4', 'A4'],
+];
+
+function buildEvents(): { events: NoteEvent[]; totalBeats: number } {
+  const events: NoteEvent[] = [];
+  let beat = 0;
+  for (const [note, beats] of MELODY) {
+    if (note !== '-') events.push({ beat, note, beats, level: 0.105, voice: 'melody' });
+    beat += beats;
+  }
+  const totalBeats = beat;
+  for (let bar = 0; bar < BASS.length; bar += 1) {
+    const barBeat = bar * 3;
+    events.push({ beat: barBeat, note: BASS[bar], beats: 3, level: 0.08, voice: 'bass' });
+    for (let c = 0; c < CHORDS[bar].length; c += 1) {
+      events.push({
+        beat: barBeat + 1 + c,
+        note: CHORDS[bar][c],
+        beats: 1.4,
+        level: 0.038,
+        voice: 'chime',
+      });
+    }
+  }
+  events.sort((a, b) => a.beat - b.beat);
+  return { events, totalBeats };
+}
+
+/**
+ * A complete, asset-free music box: additive bell voices, a soft arpeggio,
+ * a synthetic room and a small winding-box style waltz. Audio only starts
+ * from a click, never on page load.
+ */
+export class MusicBox {
+  #ctx: AudioContext | null = null;
+  #master: GainNode | null = null;
+  #compressor: DynamicsCompressorNode | null = null;
+  #reverbSend: GainNode | null = null;
+  #events: NoteEvent[] = [];
+  #totalBeats = 48;
+  #beatSeconds = 60 / 76;
+  #timer = 0;
+  #eventIndex = 0;
+  #loopCount = 0;
+  #nextTime = 0;
+  #startTime = 0;
+  #playing = false;
+  #disposed = false;
+
+  get isPlaying(): boolean {
+    return this.#playing;
+  }
+
+  get context(): AudioContext | null {
+    return this.#ctx;
+  }
+
+  async start(): Promise<void> {
+    if (this.#disposed) return;
+    const built = buildEvents();
+    this.#events = built.events;
+    this.#totalBeats = built.totalBeats;
+
+    if (!this.#ctx) this.#setup();
+    const ctx = this.#ctx;
+    const master = this.#master;
+    if (!ctx || !master) return;
+    if (ctx.state === 'suspended') await ctx.resume();
+    this.#loopCount = 0;
+    this.#eventIndex = 0;
+    this.#startTime = ctx.currentTime + 0.12;
+    this.#nextTime = this.#startTime;
+    this.#playing = true;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), ctx.currentTime);
+    master.gain.linearRampToValueAtTime(0.78, ctx.currentTime + 0.45);
+    this.#schedule();
+    this.#timer = window.setInterval(() => this.#schedule(), 80);
+  }
+
+  stop(): void {
+    this.#playing = false;
+    if (this.#timer) {
+      window.clearInterval(this.#timer);
+      this.#timer = 0;
+    }
+    const ctx = this.#ctx;
+    const master = this.#master;
+    if (ctx && master) {
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), ctx.currentTime);
+      master.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    }
+  }
+
+  async toggle(): Promise<boolean> {
+    if (this.#playing) {
+      this.stop();
+      return false;
+    }
+    await this.start();
+    return true;
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    this.stop();
+    void this.#ctx?.close();
+    this.#ctx = null;
+  }
+
+  #setup(): void {
+    const AudioCtor =
+      window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) throw new Error('Web Audio is not available');
+    const ctx = new AudioCtor({ latencyHint: 'playback' });
+    const master = ctx.createGain();
+    master.gain.value = 0.0001;
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 16;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.006;
+    compressor.release.value = 0.24;
+    master.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    const convolver = ctx.createConvolver();
+    const impulse = this.#makeImpulse(ctx, 2.6, 2.9);
+    convolver.buffer = impulse;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.38;
+    const send = ctx.createGain();
+    send.gain.value = 1;
+    send.connect(convolver);
+    convolver.connect(wet);
+    wet.connect(compressor);
+
+    this.#ctx = ctx;
+    this.#master = master;
+    this.#compressor = compressor;
+    this.#reverbSend = send;
+
+    document.addEventListener('visibilitychange', this.#onVisibility);
+  }
+
+  #onVisibility = (): void => {
+    if (!this.#ctx || !this.#playing) return;
+    if (document.hidden) void this.#ctx.suspend();
+    else void this.#ctx.resume();
+  };
+
+  #makeImpulse(ctx: AudioContext, seconds: number, decay: number): AudioBuffer {
+    const rate = ctx.sampleRate;
+    const length = Math.floor(rate * seconds);
+    const buffer = ctx.createBuffer(2, length, rate);
+    let seed = 0x9e3779b9;
+    const rand = (): number => {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return ((seed >>> 0) / 4294967295) * 2 - 1;
+    };
+    for (let channel = 0; channel < 2; channel += 1) {
+      const data = buffer.getChannelData(channel);
+      let smoothed = 0;
+      for (let i = 0; i < length; i += 1) {
+        const t = i / length;
+        smoothed = smoothed * 0.32 + rand() * 0.68;
+        data[i] = smoothed * Math.exp(-decay * t * 1.7) * (1 - t) * 0.55;
+      }
+    }
+    return buffer;
+  }
+
+  #schedule(): void {
+    const ctx = this.#ctx;
+    if (!ctx || !this.#playing) return;
+    const horizon = ctx.currentTime + 0.22;
+    let guard = 0;
+    while (this.#nextTime < horizon && guard < 20) {
+      guard += 1;
+      const event = this.#events[this.#eventIndex];
+      if (!event) {
+        this.#loopCount += 1;
+        this.#eventIndex = 0;
+        this.#nextTime = this.#startTime + this.#loopCount * this.#totalBeats * this.#beatSeconds;
+        continue;
+      }
+      this.#playNote(event, Math.max(ctx.currentTime + 0.005, this.#nextTime));
+      this.#eventIndex += 1;
+      const nextEvent = this.#events[this.#eventIndex];
+      if (nextEvent) {
+        this.#nextTime =
+          this.#startTime + (this.#loopCount * this.#totalBeats + nextEvent.beat) * this.#beatSeconds;
+      } else {
+        this.#nextTime =
+          this.#startTime + (this.#loopCount + 1) * this.#totalBeats * this.#beatSeconds;
+      }
+    }
+  }
+
+  #playNote(event: NoteEvent, time: number): void {
+    const ctx = this.#ctx;
+    const master = this.#master;
+    const send = this.#reverbSend;
+    if (!ctx || !master || !send) return;
+    const f = freq(midi(event.note));
+    if (f <= 0) return;
+    const durationScale = this.#beatSeconds * Math.min(2.8, Math.max(0.8, event.beats));
+    const decay = event.voice === 'bass' ? 2.6 : event.voice === 'chime' ? 1.15 : 1.8;
+
+    const partials: Array<[number, number, OscillatorType]> = event.voice === 'bass'
+      ? [[1, 0.95, 'triangle'], [2, 0.18, 'sine'], [3, 0.06, 'sine']]
+      : event.voice === 'chime'
+        ? [[1, 0.72, 'sine'], [2.01, 0.2, 'sine']]
+        : [[1, 0.78, 'sine'], [2.008, 0.24, 'sine'], [3.0, 0.105, 'sine'], [4.18, 0.06, 'sine'], [5.6, 0.03, 'sine']];
+
+    const noteGain = ctx.createGain();
+    noteGain.gain.value = event.level;
+    let panner: StereoPannerNode | null = null;
+    if (typeof ctx.createStereoPanner === 'function') {
+      panner = ctx.createStereoPanner();
+      panner.pan.value = event.voice === 'bass' ? -0.1 : Math.max(-0.55, Math.min(0.55, (midi(event.note) - 72) / 24));
+      noteGain.connect(panner);
+      panner.connect(master);
+      panner.connect(send);
+    } else {
+      noteGain.connect(master);
+      noteGain.connect(send);
+    }
+
+    for (const [ratio, level, type] of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = f * ratio;
+      osc.detune.value = (ratio > 1.5 ? (ratio - 1) * 2.2 : 0) + (Math.random() - 0.5) * 2.4;
+      const env = ctx.createGain();
+      const peak = Math.max(0.0002, level * (event.voice === 'bass' ? 0.95 : 1));
+      const len = decay * (ratio > 2 ? 0.62 : 1) * Math.min(1.5, 0.72 + durationScale * 0.22);
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.exponentialRampToValueAtTime(peak, time + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.18, len));
+      osc.connect(env);
+      env.connect(noteGain);
+      osc.start(time);
+      osc.stop(time + Math.max(0.2, len) + 0.06);
+      osc.onended = () => {
+        env.disconnect();
+      };
+    }
+  }
+}

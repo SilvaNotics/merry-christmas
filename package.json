@@ -1,15 +1,16 @@
 {
-  "name": "qichuang-winter-window",
+  "name": "the-twenty-fifth-hour",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "绮窗 — an editorial Three.js Christmas bell-jar diorama.",
+  "description": "The Twenty-Fifth Hour — a brass winter orrery snow-globe diorama in Three.js.",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "design:lint": "designmd lint DESIGN.md",
     "verify": "tsc --noEmit && vite build && playwright test"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@google/design.md": "^0.5.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",

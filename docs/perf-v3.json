@@ -1,0 +1,132 @@
+{
+  "capturedAt": "2026-12-24T11:51:56.684Z",
+  "url": "http://127.0.0.1:5174/",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "renderer": "Chromium + SwiftShader (software WebGL; frame rate is not representative of a GPU)",
+  "errors": [],
+  "readings": [
+    {
+      "tier": "high",
+      "dpr": 1,
+      "fps": 60,
+      "shot": 0,
+      "shakes": 0,
+      "drawCalls": 1636,
+      "triangles": 605525,
+      "geometries": 357,
+      "textures": 45,
+      "world": {
+        "sets": {
+          "stage": {
+            "type": "stage",
+            "lights": 4
+          },
+          "globe": {
+            "type": "snow-globe",
+            "rings": 2,
+            "baseSegments": 15,
+            "glass": "fresnel-shader"
+          },
+          "terrain": {
+            "type": "terrain",
+            "lamps": 3,
+            "pond": 1,
+            "sparkles": 520
+          },
+          "architecture": {
+            "type": "architecture",
+            "chapel": 1,
+            "houses": 4,
+            "windows": 23,
+            "meshes": 417,
+            "smokePoints": 4
+          },
+          "tree": {
+            "type": "wish-fir",
+            "needles": 52000,
+            "ornaments": 39,
+            "bulbs": 154,
+            "gifts": 6,
+            "snowClumps": 138,
+            "branches": 360,
+            "wishTags": 2
+          },
+          "skaters": {
+            "type": "skaters",
+            "count": 2
+          },
+          "weather": {
+            "type": "weather",
+            "snowflakes": 1500,
+            "smokeSources": 4,
+            "smokePuffs": 44
+          }
+        },
+        "quality": "high"
+      }
+    },
+    {
+      "tier": "high",
+      "dpr": 1,
+      "fps": 60,
+      "shot": 0,
+      "shakes": 0,
+      "drawCalls": 1636,
+      "triangles": 605525,
+      "geometries": 357,
+      "textures": 45,
+      "world": {
+        "sets": {
+          "stage": {
+            "type": "stage",
+            "lights": 4
+          },
+          "globe": {
+            "type": "snow-globe",
+            "rings": 2,
+            "baseSegments": 15,
+            "glass": "fresnel-shader"
+          },
+          "terrain": {
+            "type": "terrain",
+            "lamps": 3,
+            "pond": 1,
+            "sparkles": 520
+          },
+          "architecture": {
+            "type": "architecture",
+            "chapel": 1,
+            "houses": 4,
+            "windows": 23,
+            "meshes": 417,
+            "smokePoints": 4
+          },
+          "tree": {
+            "type": "wish-fir",
+            "needles": 52000,
+            "ornaments": 39,
+            "bulbs": 154,
+            "gifts": 6,
+            "snowClumps": 138,
+            "branches": 360,
+            "wishTags": 2
+          },
+          "skaters": {
+            "type": "skaters",
+            "count": 2
+          },
+          "weather": {
+            "type": "weather",
+            "snowflakes": 1500,
+            "smokeSources": 4,
+            "smokePuffs": 44
+          }
+        },
+        "quality": "high"
+      }
+    }
+  ]
+}

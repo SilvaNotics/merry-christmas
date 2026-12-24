@@ -10,6 +10,8 @@
 
 **Spec:** `docs/DESIGN.md`
 
+> **v2 pivot (2026-12-24, after user review):** The v1 editorial title interface was rejected as too wordy and AI-styled. Root `DESIGN.md` (Google design.md format) is now the controlling contract. Pages have no `<h1>`, no story column, no chapter rail and no decorative copy. The hero is the 3D model "The Twenty-Fifth Hour": a brass meridian cloche/orrery on a walnut plinth. Tasks 1–2's shell deliverables are superseded by the minimal HUD and its new Playwright expectations. Tasks 3–7 are unchanged in intent but now prioritize the orrery rings, clock dial, glass bell jar, town, fir, snow, skaters, smoke and weather. The reference section above remains valid except all assumptions about an editorial left column. Skills `frontend-design` (Anthropic) and `design-md` are installed at `.dsh/skills/`.
+
 ## Global Constraints
 
 - No runtime requests for images, models, audio, fonts or HDRIs; every asset ships locally.
@@ -174,4 +176,3 @@
 - [ ] **Step 3:** Run full Playwright suite, typecheck, production build, preview-server smoke. Record exact results in `docs/QA.md`.
 - [ ] **Step 4:** Write README (run, controls, architecture, commands) and REFERENCES (sources + licenses + what was taken).
 - [ ] **Step 5:** Export fallback poster from real scene; verify build includes it. Final git status clean; commit `docs: verify and document the finished winter window`.
-
