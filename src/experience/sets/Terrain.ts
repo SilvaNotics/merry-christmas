@@ -217,10 +217,184 @@ function createLampPost(
   return lamp;
 }
 
+/**
+ * The piazza's human-scaled mascot: three turned snowballs, a plaid scarf,
+ * twig arms, a slightly crooked top hat with holly, and a robin perched on
+ * his right hand. Deliberately small in the world (about 0.65 units) and
+ * hand-detailed rather than a generic two-sphere snowman.
+ */
+function createSnowman(context: WorldContext): THREE.Group {
+  const { materials } = context;
+  const snowman = new THREE.Group();
+  snowman.name = 'snowman-and-robin';
+
+  const sphereGeometry = new THREE.SphereGeometry(1, 20, 14);
+  const coal = new THREE.MeshStandardMaterial({ color: '#1d1917', roughness: 0.62 });
+  const carrot = new THREE.MeshStandardMaterial({ color: '#d26d2e', roughness: 0.58 });
+  const twig = new THREE.MeshStandardMaterial({ color: '#533826', roughness: 0.88 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: '#201e1c', roughness: 0.7, metalness: 0.04 });
+  const holly = new THREE.MeshStandardMaterial({ color: '#254f3d', roughness: 0.8 });
+  const hollyBerry = new THREE.MeshStandardMaterial({ color: '#b23931', roughness: 0.46 });
+
+  const add = (
+    parent: THREE.Object3D,
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // Three slightly squashed snowballs, sinking a hair into the drift.
+  const base = add(snowman, sphereGeometry, materials.snowSoft, 0, 0.123, -0.004);
+  base.scale.set(0.154, 0.137, 0.144);
+  base.rotation.y = 0.35;
+  const torso = add(snowman, sphereGeometry, materials.snowSoft, 0, 0.314, 0.006);
+  torso.scale.set(0.108, 0.107, 0.103);
+  const head = add(snowman, sphereGeometry, materials.snowSoft, 0, 0.477, 0.008);
+  head.scale.set(0.083, 0.083, 0.079);
+  head.rotation.y = -0.12;
+
+  // Coal eyes, carrot nose and a stitched smile. Positions follow the head
+  // sphere so every feature sits on the surface instead of floating.
+  const eyeGeo = new THREE.SphereGeometry(1, 8, 6);
+  for (const side of [-1, 1]) {
+    const eye = add(snowman, eyeGeo, coal, side * 0.027, 0.501, 0.078);
+    eye.scale.setScalar(0.0093);
+    eye.castShadow = false;
+  }
+  for (const [dx, dy, r] of [
+    [-0.027, -0.024, 0.0042],
+    [-0.014, -0.029, 0.0046],
+    [0, -0.031, 0.0048],
+    [0.014, -0.029, 0.0046],
+    [0.027, -0.024, 0.0042],
+  ] as const) {
+    const z = 0.008 + Math.sqrt(Math.max(0.0001, 0.079 * 0.079 - dx * dx - dy * dy));
+    const dot = add(snowman, eyeGeo, coal, dx, 0.477 + dy, z);
+    dot.scale.setScalar(r);
+    dot.castShadow = false;
+  }
+  const nose = add(snowman, new THREE.ConeGeometry(0.0125, 0.066, 10), carrot, 0, 0.479, 0.087);
+  nose.rotation.x = Math.PI / 2;
+  nose.rotation.z = -0.04;
+
+  // Three coal buttons.
+  for (const [dy, dz] of [
+    [-0.022, 0.105],
+    [0.008, 0.108],
+    [0.038, 0.101],
+  ] as const) {
+    const button = add(snowman, eyeGeo, coal, 0.002, 0.314 + dy, 0.006 + dz);
+    button.scale.setScalar(0.0115);
+    button.castShadow = false;
+  }
+
+  // Plaid wool scarf: a real wrapped torus plus two hanging tails.
+  const scarfCanvas = document.createElement('canvas');
+  scarfCanvas.width = 64;
+  scarfCanvas.height = 64;
+  const scarfCtx = scarfCanvas.getContext('2d');
+  if (scarfCtx) {
+    scarfCtx.fillStyle = '#8b2b2a';
+    scarfCtx.fillRect(0, 0, 64, 64);
+    scarfCtx.fillStyle = 'rgba(236, 205, 150, 0.86)';
+    scarfCtx.fillRect(24, 0, 7, 64);
+    scarfCtx.fillRect(0, 14, 64, 3);
+    scarfCtx.fillRect(0, 42, 64, 3);
+    scarfCtx.fillStyle = 'rgba(59, 24, 22, 0.42)';
+    scarfCtx.fillRect(8, 0, 4, 64);
+    scarfCtx.fillRect(46, 22, 4, 64);
+  }
+  const scarfTexture = new THREE.CanvasTexture(scarfCanvas);
+  scarfTexture.colorSpace = THREE.SRGBColorSpace;
+  scarfTexture.wrapS = scarfTexture.wrapT = THREE.RepeatWrapping;
+  scarfTexture.repeat.set(2.5, 1);
+  scarfTexture.needsUpdate = true;
+  const scarfMat = new THREE.MeshStandardMaterial({ map: scarfTexture, roughness: 0.86 });
+  const scarf = add(snowman, new THREE.TorusGeometry(0.064, 0.023, 8, 22), scarfMat, 0, 0.416, 0.006);
+  scarf.rotation.x = Math.PI / 2;
+  const tailA = add(snowman, new THREE.BoxGeometry(0.052, 0.165, 0.016), scarfMat, 0.048, 0.334, 0.089);
+  tailA.rotation.set(-0.08, 0.1, -0.17);
+  const tailB = add(snowman, new THREE.BoxGeometry(0.046, 0.125, 0.014), scarfMat, 0.012, 0.352, 0.096);
+  tailB.rotation.set(-0.1, 0.05, 0.11);
+
+  // Twig arms with two smaller offshoots each.
+  const armGeo = new THREE.CylinderGeometry(0.0065, 0.009, 0.25, 6);
+  const twigGeo = new THREE.CylinderGeometry(0.004, 0.0055, 0.12, 5);
+  for (const side of [-1, 1]) {
+    const arm = add(snowman, armGeo, twig, side * 0.17, 0.378, 0.0);
+    arm.rotation.z = side * -1.03;
+    arm.rotation.x = side * 0.1;
+    const forkA = add(snowman, twigGeo, twig, side * 0.213, 0.403, 0.013);
+    forkA.rotation.z = side * -0.34;
+    forkA.rotation.x = 0.18;
+    const forkB = add(snowman, twigGeo, twig, side * 0.247, 0.425, -0.012);
+    forkB.rotation.z = side * -1.72;
+  }
+
+  // Crooked top hat with a red band and a sprig of holly.
+  const hat = new THREE.Group();
+  hat.name = 'top-hat';
+  hat.position.set(0.012, 0.553, 0.004);
+  hat.rotation.z = -0.085;
+  snowman.add(hat);
+  const brim = add(hat, new THREE.CylinderGeometry(0.087, 0.087, 0.013, 22), hatMat, 0, 0.002, 0);
+  brim.scale.z = 0.94;
+  add(hat, new THREE.CylinderGeometry(0.055, 0.061, 0.105, 22), hatMat, 0, 0.059, 0);
+  add(hat, new THREE.CylinderGeometry(0.0615, 0.0625, 0.021, 22, 1, true), materials.ribbon, 0, 0.033, 0);
+  for (const side of [-1, 1]) {
+    const leaf = add(hat, new THREE.SphereGeometry(0.022, 8, 6), holly, side * 0.027 - 0.022, 0.039, 0.057);
+    leaf.scale.set(0.45, 1.55, 0.2);
+    leaf.rotation.set(0.12, side * 0.15, side * 0.72);
+    leaf.castShadow = false;
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const berry = add(
+      hat,
+      new THREE.SphereGeometry(0.0085, 7, 5),
+      hollyBerry,
+      -0.026 + i * 0.014,
+      0.038 + (i % 2) * 0.01,
+      0.063,
+    );
+    berry.castShadow = false;
+  }
+
+  // A winter robin resting on the snowman's right twig, facing the street.
+  const robin = new THREE.Group();
+  robin.name = 'robin-on-twig';
+  robin.position.set(0.268, 0.438, 0.006);
+  robin.rotation.y = 0.35;
+  snowman.add(robin);
+  const breast = add(robin, sphereGeometry, new THREE.MeshStandardMaterial({ color: '#b55c35', roughness: 0.74 }), 0, 0.026, 0.008);
+  breast.scale.set(0.021, 0.027, 0.026);
+  const back = add(robin, sphereGeometry, new THREE.MeshStandardMaterial({ color: '#64553f', roughness: 0.82 }), 0, 0.036, -0.009);
+  back.scale.set(0.022, 0.023, 0.022);
+  const tail = add(robin, new THREE.BoxGeometry(0.018, 0.011, 0.06), new THREE.MeshStandardMaterial({ color: '#4f4334', roughness: 0.85 }), 0, 0.025, -0.042);
+  tail.rotation.x = -0.3;
+  const beak = add(robin, new THREE.ConeGeometry(0.007, 0.025, 6), new THREE.MeshStandardMaterial({ color: '#c3934e', roughness: 0.55 }), 0, 0.037, 0.028);
+  beak.rotation.x = Math.PI / 2;
+  const robinEye = add(robin, eyeGeo, coal, 0.013, 0.044, 0.011);
+  robinEye.scale.setScalar(0.0042);
+  robinEye.castShadow = false;
+
+  return snowman;
+}
+
 export class Terrain {
   readonly group = new THREE.Group();
   #sparkleMaterial: THREE.ShaderMaterial;
   #sparkleCount = 0;
+  #garlandMaterial: THREE.ShaderMaterial | null = null;
+  #garlandBulbCount = 0;
 
   constructor(context: WorldContext) {
     this.group.name = 'SnowTerrain';
@@ -384,6 +558,112 @@ export class Terrain {
       this.group.add(lamp);
     });
 
+    // ---------------- fairy-light strings between the street lamps ----------------
+    // Each string is tied to a lamp arm tip, with a true catenary sag. The
+    // second span crosses above the frozen pond, so it is kept high enough
+    // for the skaters' top hat to pass beneath. Bulbs are one additive Points
+    // draw call, with the same warm/amber/ice/ruby vocabulary as the fir.
+    const upAxis = new THREE.Vector3(0, 1, 0);
+    const anchors = lampSpots.map(([x, z, rot]) => {
+      const armTip = new THREE.Vector3(0.2, 0.69, 0).applyAxisAngle(upAxis, rot);
+      return new THREE.Vector3(x + armTip.x, terrainHeightAt(x, z) + armTip.y, z + armTip.z);
+    });
+    const garlandSpans = [
+      { a: anchors[0], b: anchors[1], sag: 0.1, bulbs: 14 },
+      { a: anchors[1], b: anchors[2], sag: 0.115, bulbs: 23 },
+    ];
+    const garlandPositions: number[] = [];
+    const garlandColors: number[] = [];
+    const garlandPhases: number[] = [];
+    const garlandPalette: Array<[number, number, number]> = [
+      [1, 0.78, 0.44],
+      [1, 0.78, 0.44],
+      [1, 0.62, 0.28],
+      [0.72, 0.85, 1],
+      [1, 0.3, 0.22],
+    ];
+    for (const span of garlandSpans) {
+      const controlPoints: THREE.Vector3[] = [];
+      for (let i = 0; i <= 20; i += 1) {
+        const t = i / 20;
+        const p = span.a.clone().lerp(span.b, t);
+        p.y -= span.sag * 4 * t * (1 - t);
+        controlPoints.push(p);
+      }
+      const wire = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(controlPoints), 32, 0.0055, 4, false),
+        materials.ironSoft,
+      );
+      wire.name = 'lamp-fairy-string';
+      wire.castShadow = false;
+      this.group.add(wire);
+
+      const bulbCount = quality.tier === 'low' ? Math.floor(span.bulbs * 0.55) : span.bulbs;
+      for (let i = 0; i < bulbCount; i += 1) {
+        const t = (i + 0.5) / bulbCount;
+        const x = lerp(span.a.x, span.b.x, t);
+        const y = lerp(span.a.y, span.b.y, t) - span.sag * 4 * t * (1 - t) - 0.015;
+        const z = lerp(span.a.z, span.b.z, t);
+        garlandPositions.push(x, y, z);
+        const color = garlandPalette[Math.floor(rng() * garlandPalette.length)];
+        garlandColors.push(color[0], color[1], color[2]);
+        garlandPhases.push(rng() * TAU);
+      }
+    }
+    this.#garlandBulbCount = garlandPositions.length / 3;
+    if (garlandPositions.length > 0) {
+      const garlandGeometry = new THREE.BufferGeometry();
+      garlandGeometry.setAttribute('position', new THREE.Float32BufferAttribute(garlandPositions, 3));
+      garlandGeometry.setAttribute('aColor', new THREE.Float32BufferAttribute(garlandColors, 3));
+      garlandGeometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(garlandPhases, 1));
+      this.#garlandMaterial = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 }, uPixelRatio: { value: quality.dpr } },
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aPhase;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vTw;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            float tw = 0.7 + 0.3 * sin(uTime * (1.35 + fract(aPhase) * 1.5) + aPhase);
+            vTw = tw;
+            vColor = aColor;
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = (4.0 + tw * 1.7 + step(0.8, fract(aPhase * 2.3)) * 1.15) * uPixelRatio * (14.5 / max(1.0, -mv.z));
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vTw;
+          void main() {
+            vec2 p = gl_PointCoord - 0.5;
+            float d = length(p);
+            float core = smoothstep(0.16, 0.03, d);
+            float halo = smoothstep(0.5, 0.07, d) * 0.66;
+            float alpha = (core + halo) * vTw;
+            if (alpha < 0.01) discard;
+            gl_FragColor = vec4(vColor * 1.95, alpha);
+          }
+        `,
+      });
+      const garlandLights = new THREE.Points(garlandGeometry, this.#garlandMaterial);
+      garlandLights.name = 'lamp-garland-lights';
+      garlandLights.frustumCulled = false;
+      garlandLights.renderOrder = 8;
+      this.group.add(garlandLights);
+    }
+
+    // ---------------- snowman and robin on the front-right apron ----------------
+    const snowman = createSnowman(context);
+    snowman.position.set(2.07, terrainHeightAt(2.07, 1.43) - 0.008, 1.43);
+    snowman.rotation.y = -0.14;
+    this.group.add(snowman);
+
     // ---------------- scattered snow sparkles ----------------
     const sparkleCount = quality.sparkleCount;
     this.#sparkleCount = sparkleCount;
@@ -439,9 +719,19 @@ export class Terrain {
 
   update(_dt: number, elapsed: number): void {
     this.#sparkleMaterial.uniforms.uTime.value = elapsed;
+    if (this.#garlandMaterial) this.#garlandMaterial.uniforms.uTime.value = elapsed;
   }
 
   audit(): Record<string, unknown> {
-    return { type: 'terrain', lamps: 3, pond: 1, sparkles: this.#sparkleCount };
+    return {
+      type: 'terrain',
+      lamps: 3,
+      pond: 1,
+      sparkles: this.#sparkleCount,
+      garlands: 2,
+      garlandBulbs: this.#garlandBulbCount,
+      snowman: 1,
+      robin: 1,
+    };
   }
 }

@@ -32,7 +32,25 @@ const TEARDROP_GEO = new THREE.LatheGeometry(
 const SPHERE_GEO = new THREE.SphereGeometry(1, 20, 14);
 const STAR_ORN_GEO = extrudedStar(1, 0.33, 0.3, 4);
 const BELL_ORN_GEO = makeBellGeometry(1, 1);
-const SNOW_CLUMP_GEO = new THREE.IcosahedronGeometry(1, 1);
+/**
+ * A soft, slightly lumpy pillow of snow rather than a faceted icosahedron.
+ * The low-poly originals read as marshmallow chips in close-up; smooth
+ * shading and a gentle directional swell make them sit like settled powder.
+ */
+function createSnowPillowGeometry(): THREE.BufferGeometry {
+  const geometry = new THREE.SphereGeometry(1, 12, 8);
+  const position = geometry.attributes.position;
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const swell = 1 + 0.1 * Math.sin(x * 4.2 + y * 2.4) * Math.cos(z * 3.8 - y * 1.7);
+    position.setXYZ(i, x * swell * 1.03, y * swell, z * swell * 1.02);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const SNOW_CLUMP_GEO = createSnowPillowGeometry();
 const GIFT_GEO = roundedBox(1, 1, 1, 0.15, 2);
 
 interface CurveRecord {
@@ -325,7 +343,7 @@ export class WishTree {
       const p = record.curve.getPointAt(0.28 + rng() * 0.62);
       dummy.position.set(p.x + (rng() - 0.5) * 0.05, p.y + 0.028 + rng() * 0.022, p.z + (rng() - 0.5) * 0.05);
       dummy.rotation.set((rng() - 0.5) * 0.18, rng() * TAU, (rng() - 0.5) * 0.2);
-      dummy.scale.set(0.04 + rng() * 0.05, 0.012 + rng() * 0.018, 0.028 + rng() * 0.04);
+      dummy.scale.set(0.046 + rng() * 0.058, 0.013 + rng() * 0.016, 0.032 + rng() * 0.047);
       dummy.updateMatrix();
       clumps.setMatrixAt(i, dummy.matrix);
     }
@@ -380,17 +398,20 @@ export class WishTree {
     const warm = [1.0, 0.78, 0.44];
     const amber = [1.0, 0.58, 0.23];
     const ice = [0.68, 0.86, 1.0];
+    const ruby = [1.0, 0.27, 0.2];
     for (let i = 0; i < bulbCount; i += 1) {
       const u = i / (bulbCount - 1);
       const y = lerp(0.27, 2.19, u) + Math.sin(i * 1.73) * 0.024;
       const strand = i % 3;
       const a = u * TAU * 5.05 + strand * 2.09 + Math.sin(i * 0.41) * 0.055;
-      const r = radiusAtHeight(y) + 0.063 + (rng() - 0.5) * 0.055;
+      // Sit outside the needle tips so the lights read as a strand rather
+      // than disappearing inside the green mass at overview distance.
+      const r = radiusAtHeight(y) + 0.13 + (rng() - 0.5) * 0.07;
       bulbPos[i * 3] = Math.cos(a) * r;
       bulbPos[i * 3 + 1] = y;
       bulbPos[i * 3 + 2] = Math.sin(a) * r;
       const pick = rng();
-      const c = pick < 0.66 ? warm : pick < 0.91 ? amber : ice;
+      const c = pick < 0.65 ? warm : pick < 0.86 ? amber : pick < 0.95 ? ice : ruby;
       bulbColor[i * 3] = c[0];
       bulbColor[i * 3 + 1] = c[1];
       bulbColor[i * 3 + 2] = c[2];
@@ -417,11 +438,11 @@ export class WishTree {
         varying float vTw;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          float tw = 0.82 + 0.18 * sin(uTime * (1.05 + fract(aPhase) * 1.6) + aPhase);
+          float tw = 0.72 + 0.28 * sin(uTime * (1.05 + fract(aPhase) * 1.6) + aPhase);
           vTw = tw;
           vColor = aColor;
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = (3.1 + tw * 1.7 + step(0.8, fract(aPhase * 2.3)) * 0.9) * uPixelRatio * (12.0 / max(1.0, -mv.z));
+          gl_PointSize = (3.7 + tw * 2.1 + step(0.8, fract(aPhase * 2.3)) * 1.15) * uPixelRatio * (14.5 / max(1.0, -mv.z));
         }
       `,
       fragmentShader: /* glsl */ `
@@ -431,10 +452,10 @@ export class WishTree {
           vec2 p = gl_PointCoord - 0.5;
           float d = length(p);
           float core = smoothstep(0.17, 0.035, d);
-          float halo = smoothstep(0.5, 0.1, d) * 0.5;
+          float halo = smoothstep(0.5, 0.08, d) * 0.68;
           float alpha = (core + halo) * vTw;
           if (alpha < 0.01) discard;
-          gl_FragColor = vec4(vColor * 1.55, alpha);
+          gl_FragColor = vec4(vColor * 1.9, alpha);
         }
       `,
     });

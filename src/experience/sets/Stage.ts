@@ -59,7 +59,7 @@ export class Stage {
       map: maps.glow,
       color: '#e0a058',
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.25,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -75,7 +75,7 @@ export class Stage {
       new THREE.SpriteMaterial({
         map: maps.glow,
         color: '#d29e5d',
-        opacity: 0.28,
+        opacity: 0.34,
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -84,8 +84,30 @@ export class Stage {
       }),
     );
     moonHalo.position.set(2.0, 3.9, -5.72);
-    moonHalo.scale.set(7.4, 7.4, 1);
+    moonHalo.scale.set(8.3, 8.3, 1);
     this.group.add(moonHalo);
+
+    // A breath of warm dust in the room, well behind the glass. Two huge,
+    // nearly transparent sprites give the dark green wall some air without
+    // turning the stage milky or competing with the model.
+    const hazeMaterial = (color: string, opacity: number): THREE.SpriteMaterial =>
+      new THREE.SpriteMaterial({
+        map: maps.glow,
+        color,
+        opacity,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      });
+    const westHaze = new THREE.Sprite(hazeMaterial('#ae703c', 0.1));
+    westHaze.position.set(-3.1, 3.05, -5.35);
+    westHaze.scale.set(8.2, 7.4, 1);
+    const floorHaze = new THREE.Sprite(hazeMaterial('#8d6a45', 0.065));
+    floorHaze.position.set(-0.8, 0.45, -5.45);
+    floorHaze.scale.set(10.6, 3.5, 1);
+    this.group.add(westHaze, floorHaze);
 
     const moon = new THREE.Mesh(
       new THREE.PlaneGeometry(3.05, 3.05),
@@ -115,13 +137,15 @@ export class Stage {
       [4.7, 0.85, -7.1, 0.44, '#d39a55'],
       [3.4, 5.25, -7.4, 0.26, '#e8cc92'],
       [-3.2, 5.4, -7.8, 0.2, '#bdd5d0'],
+      [2.25, 5.45, -7.15, 0.25, '#cf9e5f'],
+      [-4.75, 3.75, -7.4, 0.3, '#90adaf'],
     ];
     bokehPositions.forEach(([x, y, z, scale, color], index) => {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: maps.bokeh,
           color,
-          opacity: 0.055 + rng() * 0.085,
+          opacity: 0.042 + rng() * 0.062,
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -131,7 +155,7 @@ export class Stage {
         }),
       );
       sprite.position.set(x, y, z);
-      sprite.scale.setScalar(scale * 1.28);
+      sprite.scale.setScalar(scale * 1.62);
       sprite.name = `bokeh-${index}`;
       this.group.add(sprite);
     });

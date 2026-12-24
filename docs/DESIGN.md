@@ -67,7 +67,7 @@ The v2 correction:
 | P0 | Brass vessel | Turned walnut profile, brass bands, 84 beads, a legible dial with real hands, separate meridian and graduations, horizon scale, winding key, Fresnel glass shell |
 | P1 | Terrain and pond | Sculpted noise snow (not a flat disc), snow normal map, glints; oval ice pond with etched skate marks and crack lines; modelled skaters with animation |
 | P1 | Atmosphere | 3D snow inside the glass with six-armed flakes, chimney smoke, breathing light, paper moon, stage; no external textures, models, or HDRI downloads |
-| P2 | Interaction | Constrained orbit, eased camera poses, tap-the-glass snow shake, wish tags hung on the fir, original music box, postcard export |
+| P2 | Interaction | Constrained orbit, eased camera poses, tap-the-glass snow shake, wish tags hung on the fir, a music-box arrangement of the traditional carol *We Wish You a Merry Christmas*, postcard export |
 | P2 | HUD | Minimal edge controls legible over the scene; no overflow on mobile; accessible names and visible focus |
 
 Budget: high DPR ≤2 and 2048 shadow map; medium 1.4; low 1.0 with bloom disabled. High tier targets 52k needles and at most around 350k triangles. If frame rate stays below 30 the renderer lowers DPR first and never damages the composition. `?quality=low` is the explicit demo/test entry point.

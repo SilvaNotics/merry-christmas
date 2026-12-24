@@ -20,53 +20,82 @@ interface NoteEvent {
   voice: 'melody' | 'bass' | 'chime';
 }
 
-// An original 16-bar winter waltz, written for this music box. D major, 3/4.
+// "We Wish You a Merry Christmas" — the traditional English carol, in a
+// music-box setting. G major, 3/4, sixteen bars with a one-beat pickup into
+// each eight-bar phrase. The melody below follows the public-domain tune as
+// recorded in the John Chambers ABC collection (L:1/8, M:3/4, K:G):
+// D2 | G2 GA GF | E2 E2 E2 | A2 AB AG | F2 D2 D2 | B2 Bc BA | G2 E2 DD |
+// E2 A2 F2 | G4 |] D2 | G2 G2 G2 | F4 F2 | G2 F2 E2 | D4 A2 | B2 A2 G2 |
+// d2 D2 DD | E2 A2 F2 | G4 |]
 const MELODY: Array<[string, number]> = [
-  ['D5', 2], ['A4', 1],
-  ['F#5', 2], ['E5', 1],
-  ['D5', 1], ['B4', 1], ['A4', 1],
-  ['B4', 2], ['A4', 1],
-  ['D5', 2], ['A4', 1],
-  ['G5', 2], ['F#5', 1],
-  ['E5', 1], ['D5', 1], ['B4', 1],
-  ['A4', 2], ['-', 1],
-  ['B5', 2], ['A5', 1],
-  ['F#5', 2], ['D5', 1],
-  ['E5', 1], ['F#5', 1], ['G5', 1],
-  ['A5', 2], ['F#5', 1],
-  ['E5', 1], ['D5', 1], ['B4', 1],
-  ['A4', 1], ['B4', 1], ['D5', 1],
-  ['E5', 1], ['C#5', 1], ['A4', 1],
-  ['D5', 2], ['-', 1],
+  // Phrase A — the verse: "We wish you a merry Christmas..."
+  ['D4', 1],
+  ['G4', 1], ['G4', 0.5], ['A4', 0.5], ['G4', 0.5], ['F#4', 0.5],
+  ['E4', 1], ['E4', 1], ['E4', 1],
+  ['A4', 1], ['A4', 0.5], ['B4', 0.5], ['A4', 0.5], ['G4', 0.5],
+  ['F#4', 1], ['D4', 1], ['D4', 1],
+  ['B4', 1], ['B4', 0.5], ['C5', 0.5], ['B4', 0.5], ['A4', 0.5],
+  ['G4', 1], ['E4', 1], ['D4', 0.5], ['D4', 0.5],
+  ['E4', 1], ['A4', 1], ['F#4', 1],
+  ['G4', 2],
+  // Phrase B — the refrain: "Good tidings we bring..."
+  ['D4', 1],
+  ['G4', 1], ['G4', 1], ['G4', 1],
+  ['F#4', 2], ['F#4', 1],
+  ['G4', 1], ['F#4', 1], ['E4', 1],
+  ['D4', 2], ['A4', 1],
+  ['B4', 1], ['A4', 1], ['G4', 1],
+  ['D5', 1], ['D4', 1], ['D4', 0.5], ['D4', 0.5],
+  ['E4', 1], ['A4', 1], ['F#4', 1],
+  ['G4', 2],
 ];
 
-const BASS = ['D3', 'B2', 'G2', 'A2', 'D3', 'G2', 'C#3', 'A2', 'B2', 'D3', 'C#3', 'A2', 'B2', 'G2', 'A2', 'D3'];
-const CHORDS: string[][] = [
-  ['F#4', 'A4'], ['D4', 'F#4'], ['B3', 'D4'], ['C#4', 'E4'],
-  ['F#4', 'A4'], ['B3', 'D4'], ['G3', 'B3'], ['E4', 'A4'],
-  ['D4', 'F#4'], ['F#4', 'A4'], ['A3', 'E4'], ['C#4', 'E4'],
-  ['G3', 'B3'], ['D4', 'G4'], ['A3', 'E4'], ['F#4', 'A4'],
+interface Accompaniment {
+  bass: string;
+  notes: [string, string];
+}
+
+// Oom-pah-pah weights for a music box: a low thumbed bass on the downbeat,
+// then two gentle broken-chord notes on beats two and three. The verse uses a
+// secondary-dominant turn (A7 → D, B7 → Em) that keeps the carol buoyant; the
+// refrain settles on the familiar G–D–Em–D / G–C–D7–G circle.
+const ACCOMPANIMENT: Record<string, Accompaniment> = {
+  G: { bass: 'G2', notes: ['D4', 'G4'] },
+  C: { bass: 'C3', notes: ['E4', 'G4'] },
+  A7: { bass: 'A2', notes: ['C#4', 'G4'] },
+  D: { bass: 'D3', notes: ['F#4', 'A4'] },
+  B7: { bass: 'B2', notes: ['D#4', 'F#4'] },
+  Em: { bass: 'E3', notes: ['G4', 'B4'] },
+  D7: { bass: 'D3', notes: ['F#4', 'C5'] },
+};
+
+const PHRASES: Array<{ barStarts: number[]; chords: string[] }> = [
+  { barStarts: [1, 4, 7, 10, 13, 16, 19, 22], chords: ['G', 'C', 'A7', 'D', 'B7', 'Em', 'D7', 'G'] },
+  { barStarts: [25, 28, 31, 34, 37, 40, 43, 46], chords: ['G', 'D', 'Em', 'D', 'G', 'C', 'D7', 'G'] },
 ];
 
 function buildEvents(): { events: NoteEvent[]; totalBeats: number } {
   const events: NoteEvent[] = [];
   let beat = 0;
   for (const [note, beats] of MELODY) {
-    if (note !== '-') events.push({ beat, note, beats, level: 0.105, voice: 'melody' });
+    events.push({ beat, note, beats, level: 0.108, voice: 'melody' });
     beat += beats;
   }
   const totalBeats = beat;
-  for (let bar = 0; bar < BASS.length; bar += 1) {
-    const barBeat = bar * 3;
-    events.push({ beat: barBeat, note: BASS[bar], beats: 3, level: 0.08, voice: 'bass' });
-    for (let c = 0; c < CHORDS[bar].length; c += 1) {
-      events.push({
-        beat: barBeat + 1 + c,
-        note: CHORDS[bar][c],
-        beats: 1.4,
-        level: 0.038,
-        voice: 'chime',
-      });
+  for (const phrase of PHRASES) {
+    for (let bar = 0; bar < phrase.barStarts.length; bar += 1) {
+      const barBeat = phrase.barStarts[bar];
+      const chord = ACCOMPANIMENT[phrase.chords[bar]];
+      events.push({ beat: barBeat, note: chord.bass, beats: 3, level: 0.078, voice: 'bass' });
+      for (let c = 0; c < chord.notes.length; c += 1) {
+        events.push({
+          beat: barBeat + 1 + c,
+          note: chord.notes[c],
+          beats: 1.4,
+          level: 0.032,
+          voice: 'chime',
+        });
+      }
     }
   }
   events.sort((a, b) => a.beat - b.beat);
@@ -75,8 +104,8 @@ function buildEvents(): { events: NoteEvent[]; totalBeats: number } {
 
 /**
  * A complete, asset-free music box: additive bell voices, a soft arpeggio,
- * a synthetic room and a small winding-box style waltz. Audio only starts
- * from a click, never on page load.
+ * a synthetic room and the carol "We Wish You a Merry Christmas". Audio only
+ * starts from a click, never on page load.
  */
 export class MusicBox {
   #ctx: AudioContext | null = null;
@@ -85,7 +114,7 @@ export class MusicBox {
   #reverbSend: GainNode | null = null;
   #events: NoteEvent[] = [];
   #totalBeats = 48;
-  #beatSeconds = 60 / 76;
+  #beatSeconds = 60 / 92;
   #timer = 0;
   #eventIndex = 0;
   #loopCount = 0;

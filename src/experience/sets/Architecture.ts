@@ -8,6 +8,7 @@ import {
 } from './Terrain';
 import {
   createPointedArchGeometry,
+  mergeGeometries,
   roundedBox,
   triangularPrism,
 } from '../utils/geometry';
@@ -134,12 +135,73 @@ function makeGableWindowGeometry(): THREE.ShapeGeometry {
 }
 const GABLE_TRIANGLE = makeGableWindowGeometry();
 
+/**
+ * One reusable evergreen wreath in unit-radius space. Sharing three merged
+ * geometries across the chapel and four shop doors keeps five detailed wreaths
+ * (ring, irregular sprigs, berries, velvet bow) down to twenty draw calls.
+ */
+function buildWreathKit(): { foliage: THREE.BufferGeometry; berries: THREE.BufferGeometry; bow: THREE.BufferGeometry } {
+  const foliageParts: THREE.BufferGeometry[] = [];
+  const berryParts: THREE.BufferGeometry[] = [];
+  const bowParts: THREE.BufferGeometry[] = [];
+
+  foliageParts.push(new THREE.TorusGeometry(0.93, 0.23, 8, 28));
+  for (let i = 0; i < 14; i += 1) {
+    const a = (i / 14) * TAU + 0.11;
+    const leaf = new THREE.ConeGeometry(0.13, 0.5 + (i % 3) * 0.055, 5);
+    leaf.translate(0, 0.82, 0.035 + (i % 2) * 0.05);
+    leaf.rotateZ(a - Math.PI / 2);
+    leaf.rotateX(((i % 3) - 1) * 0.17);
+    foliageParts.push(leaf);
+    const side = i % 2 === 0 ? 1 : -1;
+    const sprig = new THREE.ConeGeometry(0.095, 0.38, 5);
+    sprig.translate(0, 0.95, 0.07);
+    sprig.rotateZ(a - Math.PI / 2 + side * 0.56);
+    sprig.rotateX(side * 0.12);
+    foliageParts.push(sprig);
+  }
+  for (let i = 0; i < 9; i += 1) {
+    const a = (i / 9) * TAU + 0.5;
+    const berry = new THREE.SphereGeometry(0.082, 8, 6);
+    berry.translate(Math.cos(a) * 0.98 + (i % 2 === 0 ? 0.04 : -0.04), Math.sin(a) * 0.98, 0.17);
+    berryParts.push(berry);
+  }
+  for (const side of [-1, 1]) {
+    const loop = new THREE.SphereGeometry(0.28, 10, 8);
+    loop.scale(1, 0.52, 0.36);
+    loop.rotateZ(side * 0.48);
+    loop.translate(side * 0.25, -1.05, 0.16);
+    bowParts.push(loop);
+    const tail = new THREE.ConeGeometry(0.1, 0.46, 4);
+    tail.rotateZ(Math.PI + side * 0.24);
+    tail.translate(side * 0.14, -1.38, 0.12);
+    bowParts.push(tail);
+  }
+  const knot = new THREE.SphereGeometry(0.15, 10, 8);
+  knot.scale(1.05, 0.82, 0.72);
+  knot.translate(0, -1.04, 0.24);
+  bowParts.push(knot);
+
+  const merge = (parts: THREE.BufferGeometry[], label: string): THREE.BufferGeometry => {
+    const merged = mergeGeometries(parts);
+    if (!merged) throw new Error(`Unable to merge wreath ${label}`);
+    return merged;
+  };
+  return {
+    foliage: merge(foliageParts, 'foliage'),
+    berries: merge(berryParts, 'berries'),
+    bow: merge(bowParts, 'bow'),
+  };
+}
+const WREATH_KIT = buildWreathKit();
+
 export class Architecture {
   readonly group = new THREE.Group();
   readonly smokePoints: THREE.Vector3[] = [];
   #houseCount = 0;
   #windowCount = 0;
   #meshCount = 0;
+  #wreathCount = 0;
   #windowLight: THREE.PointLight;
 
   constructor(context: WorldContext) {
@@ -331,6 +393,7 @@ export class Architecture {
     );
     doorGlow.position.set(0.085, P + 0.15, 0.414);
     chapel.add(doorGlow);
+    this.#addWreath(chapel, hm, materials.ribbon, 0.04, P + 0.185, 0.44, 0.058);
 
     // rose window above the door
     const roseY = roofY + 0.135;
@@ -567,6 +630,7 @@ export class Architecture {
     });
     this.#windowCount += 1;
     this.#addDoor(house, hm, doorX, P, d / 2 + 0.013, w * 0.175, 0.265, spec.door, spec.trim);
+    this.#addWreath(house, hm, materials.ribbon, doorX, P + 0.17, d / 2 + 0.064, Math.min(0.056, w * 0.088));
 
     // shop sign, slightly proud of the timber belt
     const signY = P + 0.452;
@@ -638,6 +702,27 @@ export class Architecture {
     halo.position.set(0, upperY, d / 2 + 0.14);
     halo.scale.set(w * 1.05, upperH * 2.4, 1);
     house.add(halo);
+
+    // Warm window light pooled on the snow in front of the shop. The plane
+    // sits a few millimetres above the flat building pad and fades through
+    // the same radial glow texture as the street lamps.
+    const spill = new THREE.Mesh(
+      new THREE.PlaneGeometry(w * 1.95, 0.92),
+      new THREE.MeshBasicMaterial({
+        map: maps.glow,
+        color: '#ffac60',
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    spill.rotation.x = -Math.PI / 2;
+    spill.position.set(0.01, 0.035, d / 2 + 0.34);
+    spill.renderOrder = 2;
+    spill.name = 'window-light-spill';
+    house.add(spill);
 
     // a drift of snow against the front plinth
     snowBox(house, w * 0.72, 0.07, 0.14, materials.snowSoft, 0.04, 0.045, d / 2 + 0.035, 0, 0, 0.02);
@@ -740,6 +825,29 @@ export class Architecture {
     parent.add(g);
   }
 
+  #addWreath(
+    parent: THREE.Object3D,
+    hm: HouseMaterials,
+    ribbon: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+  ): void {
+    const group = new THREE.Group();
+    group.name = 'evergreen-door-wreath';
+    group.position.set(x, y, z);
+    group.scale.setScalar(radius);
+    const foliage = new THREE.Mesh(WREATH_KIT.foliage, hm.winterGreen);
+    foliage.castShadow = true;
+    const berries = new THREE.Mesh(WREATH_KIT.berries, hm.berry);
+    const bow = new THREE.Mesh(WREATH_KIT.bow, ribbon);
+    bow.castShadow = true;
+    group.add(foliage, berries, bow);
+    parent.add(group);
+    this.#wreathCount += 1;
+  }
+
   update(_dt: number, elapsed: number): void {
     // A barely measurable breathing of the shared village bounce light.
     this.#windowLight.intensity = 1.22 + Math.sin(elapsed * 0.7) * 0.1 + Math.sin(elapsed * 1.9 + 0.6) * 0.04;
@@ -751,6 +859,7 @@ export class Architecture {
       chapel: 1,
       houses: this.#houseCount,
       windows: this.#windowCount,
+      wreaths: this.#wreathCount,
       meshes: this.#meshCount,
       smokePoints: this.smokePoints.length,
     };

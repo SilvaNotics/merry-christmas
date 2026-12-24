@@ -85,7 +85,7 @@ test.describe('winter window interactions', () => {
       () => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getShakeCount(),
     )).toBe(2);
 
-    // A tiny original music box, toggled from the note icon.
+    // The synthesized "We Wish You a Merry Christmas" carol, toggled from the note icon.
     const music = page.getByRole('button', { name: '打开音乐盒' });
     await music.click();
     await expect(page.locator('#music-toggle')).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
@@ -98,7 +98,7 @@ test.describe('winter window interactions', () => {
     await page.locator('#postcard-button').click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('qichuang-25-postcard.png');
-    await download.saveAs('docs/screenshots/postcard-01.png');
+    await download.saveAs('docs/screenshots/postcard.png');
     await expect(page.locator('#toast')).toHaveText('明信片已保存。');
 
     expect(errors).toEqual([]);
@@ -172,6 +172,10 @@ test.describe('winter window interactions', () => {
   test('mobile wish sheet fits the viewport and dot navigation still works', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page, '?quality=low');
+    // Headless software WebGL can starve the CSS animation timeline for more
+    // than a second. Use the reduced-motion stylesheet for the screenshot so
+    // the sheet is captured at its settled state, not its opacity-0 first frame.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('#wish-open').click();
     await expect(page.locator('#wish-dialog')).toBeVisible();
     const box = await page.locator('#wish-dialog').boundingBox();
@@ -180,7 +184,11 @@ test.describe('winter window interactions', () => {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
-    await page.screenshot({ path: 'docs/screenshots/wish-mobile-01.png' });
+    // Let the software compositor present the top-layer paint and the
+    // reduced-motion sheet finish before taking the visual artifact.
+    await expect(page.locator('#wish-dialog')).toHaveCSS('opacity', '1');
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: 'docs/screenshots/wish-mobile.png' });
     await page.keyboard.press('Escape');
     await expect(page.locator('#wish-dialog')).not.toBeVisible();
     await page.locator('.view-dot[data-shot="2"]').click();

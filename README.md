@@ -4,7 +4,7 @@ A hand-built Christmas diorama made with Three.js: a brass winter orrery under a
 
 Everything in the scene is modelled and textured in code. No GLB, HDRI, downloaded texture, or stock illustration is loaded at runtime.
 
-![The Twenty-Fifth Hour — overview](./docs/screenshots/scene-v3.png)
+![The Twenty-Fifth Hour — overview](./docs/screenshots/scene.png)
 
 ## Run it
 
@@ -23,7 +23,7 @@ Append `?quality=low` (or `?quality=medium`) to force a lighter tier. The defaul
 - **Four views** — the edge dots ease between overview, the wishing fir, the frozen lake, and the shop row. Every view is a real camera move through the diorama.
 - **Shake the snow** — tap the glass or the snow icon. A pulse runs through the falling flakes and the light on the snow.
 - **Hang a wish** — open 许愿, write up to 48 characters, and add an optional name. The paper tag is drawn into a canvas texture, tied to a bough, and saved on this device. If storage is unavailable the tag still hangs and the toast says it was not saved.
-- **Music** — the music icon starts an original D-major music-box waltz synthesised with the Web Audio API. No audio file is downloaded.
+- **Music** — the music icon starts a music-box setting of the traditional English carol **“We Wish You a Merry Christmas”** in G major (3/4, 16 bars, 92 bpm), synthesised with the Web Audio API. The melody and public-domain ABC source are noted in `src/ui/MusicBox.ts`. No audio file is downloaded.
 - **Postcard** — the postcard icon exports a 1600×1000 paper-bordered print of the current view, signed 圣诞快乐.
 - **Keyboard** — Escape closes the wish dialog; standard focus rings are kept on every control.
 
@@ -84,3 +84,4 @@ Method references (all original work; nothing copied into the scene):
 - [Codrops — transparent glass and plastic in Three.js](https://tympanus.net/codrops/2021/10/27/creating-the-effect-of-transparent-glass-and-plastic-in-three-js/) — edges and reflections carry glass.
 - [Codrops — procedural geometry with Three.js and WebGPU](https://tympanus.net/codrops/2026/08/11/exploring-procedural-geometry-with-three-js-and-webgpu/) — environment as light, restrained glow.
 - [Google Labs — design.md](https://github.com/google-labs-code/design.md) — design-contract format and linter.
+- [ABC notation archive — We Wish You a Merry Christmas (John Chambers collection)](https://abcnotation.com/tunePage?a=trillian.mit.edu/~jc/music/abc/mirror/mindspring.com/~thornton.rose/We_Wish_You_AMerry_Christmas/0000) — public-domain melody reference used for the music-box arrangement.

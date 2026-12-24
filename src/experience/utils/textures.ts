@@ -437,35 +437,27 @@ function createGlowTexture(): THREE.CanvasTexture {
 }
 
 function createBokehTexture(): THREE.CanvasTexture {
-  // An out-of-focus lens disc: seven-sided aperture, soft feathered edge and
-  // a slightly brighter optical rim, rather than another glowing dot.
-  const size = 160;
+  // Out-of-focus room lights: a broad, feathered lens disc. The earlier
+  // seven-sided hard-edged aperture read as a paper cut-out at our scale;
+  // a real defocused lamp melts into the dark before its edge is seen.
+  const size = 192;
   const [canvas, ctx] = makeCanvas(size, size);
-  ctx.save();
-  ctx.translate(size / 2, size / 2);
-  ctx.beginPath();
-  for (let i = 0; i < 7; i += 1) {
-    const a = -Math.PI / 2 + (i / 7) * TAU;
-    const r = 54;
-    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.closePath();
-  const fill = ctx.createRadialGradient(-8, -10, 2, 0, 0, 56);
-  fill.addColorStop(0, 'rgba(255,255,255,0.78)');
-  fill.addColorStop(0.62, 'rgba(255,255,255,0.62)');
-  fill.addColorStop(0.86, 'rgba(255,255,255,0.76)');
-  fill.addColorStop(0.95, 'rgba(255,255,255,0.28)');
+  const centre = size / 2;
+  const fill = ctx.createRadialGradient(centre - 14, centre - 16, 2, centre, centre, centre);
+  fill.addColorStop(0, 'rgba(255,255,255,0.52)');
+  fill.addColorStop(0.46, 'rgba(255,255,255,0.47)');
+  fill.addColorStop(0.7, 'rgba(255,255,255,0.41)');
+  fill.addColorStop(0.85, 'rgba(255,255,255,0.25)');
+  fill.addColorStop(0.94, 'rgba(255,255,255,0.07)');
   fill.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = fill;
-  ctx.shadowColor = 'rgba(255,255,255,0.7)';
-  ctx.shadowBlur = 9;
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  ctx.stroke();
-  ctx.restore();
+  ctx.fillRect(0, 0, size, size);
+  // A faint off-centre hotspot gives the disc the unevenness of real glass.
+  const hotspot = ctx.createRadialGradient(centre - 24, centre - 20, 0, centre - 24, centre - 20, centre * 0.46);
+  hotspot.addColorStop(0, 'rgba(255,255,255,0.12)');
+  hotspot.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hotspot;
+  ctx.fillRect(0, 0, size, size);
   return toTexture(canvas, { repeat: false });
 }
 
@@ -553,8 +545,8 @@ function createBackdropTexture(anisotropy: number): THREE.CanvasTexture {
 
   // A giant, soft backlight behind where the cloche will sit.
   const halo = ctx.createRadialGradient(810, 435, 20, 810, 435, 620);
-  halo.addColorStop(0, 'rgba(194, 142, 82, 0.26)');
-  halo.addColorStop(0.34, 'rgba(103, 95, 66, 0.15)');
+  halo.addColorStop(0, 'rgba(194, 142, 82, 0.3)');
+  halo.addColorStop(0.34, 'rgba(103, 95, 66, 0.17)');
   halo.addColorStop(0.7, 'rgba(15, 39, 33, 0.02)');
   halo.addColorStop(1, 'rgba(6, 16, 15, 0)');
   ctx.fillStyle = halo;
@@ -566,17 +558,17 @@ function createBackdropTexture(anisotropy: number): THREE.CanvasTexture {
       const x = side === 0 ? 40 + i * 35 : 1600 - 40 - i * 35;
       const grad = ctx.createLinearGradient(x - 14, 0, x + 14, 0);
       grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(0.5, `rgba(176, 154, 104, ${0.035 + (1 - i / 14) * 0.055})`);
+      grad.addColorStop(0.5, `rgba(176, 154, 104, ${0.05 + (1 - i / 14) * 0.075})`);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
       ctx.fillRect(x - 14, 80, 28, 900);
-      ctx.fillStyle = 'rgba(0,0,0,0.11)';
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
       ctx.fillRect(x + 13, 80, 3, 900);
     }
   }
 
   // A barely-there horizontal dado line, like a dim studio wall.
-  ctx.strokeStyle = 'rgba(188, 159, 104, 0.09)';
+  ctx.strokeStyle = 'rgba(188, 159, 104, 0.13)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, 690);
@@ -585,14 +577,14 @@ function createBackdropTexture(anisotropy: number): THREE.CanvasTexture {
 
   // A great architectural arch cut from light.
   ctx.lineWidth = 2.4;
-  ctx.strokeStyle = 'rgba(218, 188, 126, 0.11)';
+  ctx.strokeStyle = 'rgba(218, 188, 126, 0.17)';
   ctx.beginPath();
   ctx.moveTo(270, 1000);
   ctx.lineTo(270, 500);
   ctx.bezierCurveTo(270, 120, 1330, 120, 1330, 500);
   ctx.lineTo(1330, 1000);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(218, 188, 126, 0.055)';
+  ctx.strokeStyle = 'rgba(218, 188, 126, 0.085)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(310, 1000);

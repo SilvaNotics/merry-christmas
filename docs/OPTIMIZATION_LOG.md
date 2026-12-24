@@ -14,7 +14,7 @@ Each visual pass has to say what is wrong with the previous one. Counts and test
 
 ## Pass 1 — "The Twenty-Fifth Hour" baseline (v3 screenshots)
 
-**What shipped:** complete orrery vessel, walnut table, paper moon, full snow town, 52k-needle fir, skaters, weather, minimal edge HUD, wish persistence, original music box, postcard export. Full E2E 8/8.
+**What shipped:** complete orrery vessel, walnut table, paper moon, full snow town, 52k-needle fir, skaters, weather, minimal edge HUD, wish persistence, music-box carol, postcard export. Full E2E 8/8.
 
 **What works:** the object reads as a crafted instrument rather than a generic snow globe; the four shop fronts are individually modelled; warm/cool window light and engraved brass are clear at overview scale; the HUD no longer competes.
 
@@ -31,6 +31,40 @@ Each visual pass has to say what is wrong with the previous one. Counts and test
 
 **Pass 2 targets (in order):** fix the tree and snow material first; then light strings, wreaths, warm snow spill and the snowman; then bokeh and stage haze; then regenerate the postcard and re-measure. Reject Pass 1 if the result does not read as noticeably richer at both overview and close-up.
 
-## Pass 2 — in progress
+## Pass 2 — light, powder and a living piazza
 
-(Results will be recorded here with new screenshots and measurements.)
+**Status:** implemented and captured as `docs/screenshots/scene.png`, `shot-tree.png`, `shot-pond.png`, `shot-town.png`, `scene-mobile.png` and `postcard.png`.
+
+**Changes**
+
+- **Fir lights made legible.** Bulb radius moved outside the needle tips, strands opened by ~12 px at overview scale, twinkle range widened, core colour raised into the bloom threshold, and a sixth ruby-family bulb added alongside warm white, amber and ice blue. The tree now reads as lit from within rather than only lit from outside.
+- **Snow clumps rebuilt.** Replaced faceted detail-1 icosahedra with smooth, 12×8 sphere-derived powder pillows whose vertices are gently swelled; clumps are a little larger and softer in value. The fir no longer carries white polygon chips.
+- **Bokeh rebuilt.** The seven-sided hard aperture texture was replaced with an off-centre feathered lens disc. Sprites lost roughly half their opacity and gained size, so the distant lights read as real defocus rather than paper cut-outs. Two faint warm dust hazes sit far behind the glass; backdrop fluting and arch lines were raised from almost-invisible to subtle.
+- **Fairy-light catenaries between all three lamps.** Two sagging iron wires connect the lamp arm tips, with 37 additive bulbs in warm/amber/ice/ruby. The wire is a real `TubeGeometry` following a catenary, not a straight line. The longer span clears the skaters' top hat.
+- **Five evergreen wreaths.** Chapel and four shop doors each get a reused, merged wreath kit: irregular fir sprigs around an evergreen torus, nine red berries, a two-loop velvet bow with tails. Shared geometry keeps the added cost low. Visible in close-ups and still legible as dark green/red accents in the overview.
+- **Window spill and a new landmark.** Each shop projects a soft additive pool of window light onto the flat snow apron. The front-right snow now holds a hand-detailed snowman (three turned snowballs, coal eyes and smile, carrot nose, buttons, twisted twig arms, two plaid scarf tails, crooked top hat with holly and berries) and a rust-breasted robin on its right twig.
+- **Postcard rechecked.** Regenerated after the artwork-window change: caption line, 圣诞快乐, date and number no longer collide.
+
+**Measured change (high tier, 1440×900, SwiftShader)**
+
+| Metric | Pass 1 | Pass 2 |
+| --- | --- | --- |
+| Draw calls / frame incl. shadow and post passes | 1636 | 1758 |
+| Triangles / frame incl. passes | 605,525 | 651,097 |
+| Geometries / textures | 357 / 45 | 385 / 46 |
+| Tree bulbs | 154 | 154, with brighter bloom contribution |
+| New audit counts | — | 37 lamp-garland bulbs, 5 wreaths, 1 snowman, 1 robin |
+
+Full source: `docs/perf-v4.json`.
+
+**Verdict:** a real improvement in the two areas that mattered most — the fir is alive with points of light, and the foreground now has warmth and a wink. Pass 1 would feel unfinished beside it. Pass 2 is still not the final word:
+
+1. The palette is still safer and warmer than "绚烂" deserves. Sapphire, emerald and ruby glass needs stronger saturation and cooler moon rim must carve snow shadows.
+2. The orrery cradle is static. A slow bezel movement (horizon graduations and crystal glint) would make the object feel mechanical and alive rather than a rigid stand.
+3. Model additions raised draw calls to 1758. Static facade boxes, wreath parts and terrain props should be merged or instanced so detail costs less.
+4. The skaters remain simple silhouettes and the frozen pond is calm; perhaps the ice can receive more visible etched trails and a small life detail.
+5. A final polish pass should tighten the hero framing, check every view at both aspect ratios and retake the final screenshot set.
+
+## Pass 3 — in progress
+
+(Targets: jewel-toned glass and cool rim light; slow mechanical bezel/crystal motion; draw-call reduction; final composition and QA.)

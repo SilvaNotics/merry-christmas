@@ -146,7 +146,7 @@
 
 - [ ] **Step 1:** Implement snow particles constrained in dome, sixfold flake sprites, swirling shake energy, ground sparkles, smoke/skater/lamp updates.
 - [ ] **Step 2:** Compose World with Stage, SnowGlobe, Terrain, Architecture, WishTree, Weather, Skaters; expose audits.
-- [ ] **Step 3:** Implement original MusicBox waltz in D major/B minor with scheduling, music-box timbre, subtle pad/wind, fade in/out, chime SFX.
+- [ ] **Step 3:** Implement a MusicBox setting of the traditional carol "We Wish You a Merry Christmas" in G major with scheduling, music-box timbre, fade in/out and chime SFX.
 - [ ] **Step 4:** Wire Experience loop, shot definitions, raycast/pointer tap on dome vs. drag threshold, auto-rotation, reduced motion, visibility pause.
 - [ ] **Step 5:** Run interaction test + screenshots; commit `feat: animate snowfall, skaters, smoke and original music`.
 
