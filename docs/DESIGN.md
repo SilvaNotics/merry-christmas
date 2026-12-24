@@ -8,7 +8,7 @@
 **A brass winter orrery under glass, left on a walnut cabinet at midnight.**
 
 - The full-screen 3D scene is the only protagonist. There is no title, subtitle, standfirst, chapter rail, masthead, or page frame.
-- The page keeps only edge controls: the unadorned `25` mark, music / snow / postcard icons, a wish button, four view dots, and one hint that disappears after the first interaction.
+- The page keeps only edge controls: the unadorned `25` mark, music / snow / postcard icons, a `Wish` button, four view dots, and one hint that disappears after the first interaction. Every visible interface string is English.
 - The vessel is more than a snow globe on a table. It is a nineteenth-century astronomical instrument recast as a winter keepsake: a turned walnut plinth, brass meridian and horizon rings, engraved scales, a readable clock dial, a winding key, and a faceted crystal finial.
 - Inside sits a complete winter town: sculpted snow, a Gothic chapel, four shop houses, 1500 snowflakes, three street lamps, a frozen pond with two skaters, a wishing fir, gifts, and paper wish tags.
 - Model depth comes before interface and copy. No amount of copy can compensate for insufficient model density.
@@ -39,10 +39,10 @@ The problem was not simply “too many words”:
 The v2 correction:
 
 - Remove every heading and paragraph from the viewport. Type only earns its place on 3D plaques, the dial, paper tags, and the exported postcard.
-- Neutralise the HUD: small Karla + Noto Sans SC labels that name actions and do not perform “atmosphere”.
+- Neutralise the HUD: small Karla labels that name actions and do not perform “atmosphere”.
 - Put the visual memory in **modelled form**: meridian ring, horizon scale, clock dial, winding key, crystal finial, and a fully populated town.
 - Thin out gilt rules. The stage is a deep pine-green ground, a paper moon, and a few distant lights — no drawn frame or decorative header rule.
-- Keep every interface string to two to twelve Chinese characters. Long-form narrative belongs in the README and design notes, never in the picture.
+- Keep every interface string to one short English verb or sentence. Long-form narrative belongs in the README and design notes, never in the picture.
 
 ## 4. Composition
 
@@ -67,10 +67,10 @@ The v2 correction:
 | P0 | Brass vessel | Turned walnut profile, brass bands, 84 beads, a legible dial with real hands, separate meridian and graduations, horizon scale, winding key, Fresnel glass shell |
 | P1 | Terrain and pond | Sculpted noise snow (not a flat disc), snow normal map, glints; oval ice pond with etched skate marks and crack lines; modelled skaters with animation |
 | P1 | Atmosphere | 3D snow inside the glass with six-armed flakes, chimney smoke, breathing light, paper moon, stage; no external textures, models, or HDRI downloads |
-| P2 | Interaction | Constrained orbit, eased camera poses, tap-the-glass snow shake, wish tags hung on the fir, a music-box arrangement of the traditional carol *We Wish You a Merry Christmas*, postcard export |
+| P2 | Interaction | Constrained orbit, eased camera poses, ray-picked 3D hotspots (glass, crystal, winding key, clock dial, fir, pond) with English hover labels and immediate physical responses; wish tags hung on camera-facing boughs with halo/focus; a music-box arrangement of the traditional carol *We Wish You a Merry Christmas*; postcard export |
 | P2 | HUD | Minimal edge controls legible over the scene; no overflow on mobile; accessible names and visible focus |
 
-Budget: high DPR ≤2 and 2048 shadow map; medium 1.4; low 1.0 with bloom disabled. High tier targets 52k needles and at most around 350k triangles. If frame rate stays below 30 the renderer lowers DPR first and never damages the composition. `?quality=low` is the explicit demo/test entry point.
+Budget: high DPR ≤1.5 with a 1.9 MP viewport pixel budget, 2× MSAA and a 2048 shadow map rendered once (static light rig); medium 1.15 MP and 1.4 DPR; low 0.8 MP with bloom disabled. High tier renders 52k needles, around 288k triangle submissions with all passes, and 514 draw calls at 1440×900. If frame rate stays below 29 after warm-up the renderer lowers DPR in steps first and disables bloom only after resolution reduction is exhausted; it never changes composition. `?quality=low` is the explicit demo/test entry point.
 
 ## 6. Acceptance
 
@@ -78,7 +78,7 @@ Budget: high DPR ≤2 and 2048 shadow map; medium 1.4; low 1.0 with bloom disabl
 - No overflow at 1440×900 or 390×844; the model fits the viewport.
 - Model audit: needles ≥ 50000 (high), ornaments ≥ 30, houses = 4, chapel = 1, lights ≥ 100.
 - Zero console errors; interaction tests cover camera poses, snow shake, wish persistence, music toggle, and postcard download.
-- Final screenshots live in `docs/screenshots/`; measured QA results are recorded in `docs/QA.md`.
+- Final screenshots are generated locally in the git-ignored `docs/screenshots/`; measured QA results are recorded in `docs/QA.md` and only text artifacts are committed.
 
 ## 7. Non-goals
 

@@ -134,6 +134,8 @@ export class Skaters {
   readonly group = new THREE.Group();
   #rigs: SkaterRig[] = [];
   #reduceMotion: boolean;
+  #time = 0;
+  #boost = 0;
 
   constructor(context: WorldContext) {
     this.group.name = 'IceSkaters';
@@ -168,11 +170,19 @@ export class Skaters {
     });
   }
 
-  update(_dt: number, elapsed: number): void {
-    if (!this.#reduceMotion) this.#apply(elapsed);
+  boost(amount = 1): void {
+    if (this.#reduceMotion) return;
+    this.#boost = Math.max(this.#boost, Math.min(1.5, Math.max(0, amount)));
+  }
+
+  update(dt: number, _elapsed: number): void {
+    if (this.#reduceMotion) return;
+    this.#boost = Math.max(0, this.#boost - dt * 0.32);
+    this.#time += dt * (1 + this.#boost * 1.8);
+    this.#apply(this.#time);
   }
 
   audit(): Record<string, unknown> {
-    return { type: 'skaters', count: this.#rigs.length };
+    return { type: 'skaters', count: this.#rigs.length, boost: Math.round(this.#boost * 100) / 100 };
   }
 }

@@ -36,13 +36,18 @@ page.on('pageerror', (error) => errors.push(error.message));
 
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
+await page.waitForFunction(() => Boolean(window.__EXPERIENCE__), null, { timeout: 60_000 });
 if (shot !== undefined) {
-  await page.waitForFunction(() => Boolean(window.__EXPERIENCE__), null, { timeout: 30_000 });
   await page.evaluate((index) => {
     window.__EXPERIENCE__.setShot(Number(index), { immediate: true });
   }, shot);
 }
 await page.waitForTimeout(wait);
+// The first headless/SwiftShader screenshot can land before the GPU process
+// has presented a composited frame. Warm the present path with one discard
+// capture, then keep the settled frame.
+await page.screenshot();
+await page.waitForTimeout(350);
 await page.screenshot({ path: out, fullPage: false });
 console.log(JSON.stringify({ out: path.resolve(out), width, height, errors }, null, 2));
 await browser.close();

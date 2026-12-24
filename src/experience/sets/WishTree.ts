@@ -65,6 +65,12 @@ interface Swing {
   amplitude: number;
 }
 
+interface FreshTag {
+  pivot: THREE.Group;
+  halo: THREE.Sprite;
+  age: number;
+}
+
 function appendTaperedTube(
   target: THREE.BufferGeometry[],
   curve: THREE.CatmullRomCurve3,
@@ -97,13 +103,24 @@ function radiusAtHeight(y: number): number {
 
 export class WishTree {
   readonly group = new THREE.Group();
+  readonly hotspotHits: THREE.Mesh[] = [];
+  readonly hotspotCenter = new THREE.Vector3(0, 1.3, 0);
   readonly tagLayer = new THREE.Group();
   #maps: WorldContext['maps'];
   #materials: WorldContext['materials'];
   #reduceMotion: boolean;
   #bulbMaterial: THREE.ShaderMaterial;
+  #starHalo: THREE.Sprite;
   #swings: Swing[] = [];
   #wishAnchors: THREE.Vector3[] = [];
+  #frontWishAnchors: THREE.Vector3[] = [];
+  #featuredWishAnchors: THREE.Vector3[] = [];
+  #featuredCursor = 0;
+  #usedWishAnchors = new Set<THREE.Vector3>();
+  #freshTag: FreshTag | null = null;
+  #lastWishPosition = new THREE.Vector3();
+  #hasLastWish = false;
+  #flare = 0;
   #wishCursor = 0;
   #tagCount = 0;
   #needleCount = 0;
@@ -190,8 +207,12 @@ export class WishTree {
         mainCurves.push(record);
         appendTaperedTube(tubeParts, curve, lerp(0.029, 0.009, t) * (0.82 + rng() * 0.25), 0.0038, 5, 5);
 
-        if (t < 0.62 && j === Math.floor(count / 2)) {
-          this.#wishAnchors.push(curve.getPointAt(0.68 + rng() * 0.15));
+        // Tags need camera-facing boughs. Collect every forward-pointing
+        // branch plus one per whorl, then sort by visibility below; a single
+        // arbitrary branch per whorl could leave all but two tags buried in
+        // foliage behind the front sprays.
+        if (t < 0.72 && (dz > 0.2 || j === Math.floor(count / 2))) {
+          this.#wishAnchors.push(curve.getPointAt(0.72 + rng() * 0.12));
         }
         if (j % 2 === 0) {
           const anchor = curve.getPointAt(0.55 + rng() * 0.32);
@@ -428,12 +449,14 @@ export class WishTree {
       uniforms: {
         uTime: { value: 0 },
         uPixelRatio: { value: quality.dpr },
+        uBoost: { value: 1 },
       },
       vertexShader: /* glsl */ `
         attribute vec3 aColor;
         attribute float aPhase;
         uniform float uTime;
         uniform float uPixelRatio;
+        uniform float uBoost;
         varying vec3 vColor;
         varying float vTw;
         void main() {
@@ -442,12 +465,13 @@ export class WishTree {
           vTw = tw;
           vColor = aColor;
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = (3.7 + tw * 2.1 + step(0.8, fract(aPhase * 2.3)) * 1.15) * uPixelRatio * (14.5 / max(1.0, -mv.z));
+          gl_PointSize = (3.7 + tw * 2.1 + step(0.8, fract(aPhase * 2.3)) * 1.15) * uPixelRatio * uBoost * (14.5 / max(1.0, -mv.z));
         }
       `,
       fragmentShader: /* glsl */ `
-        varying vec3 vColor;
-        varying float vTw;
+          varying vec3 vColor;
+          varying float vTw;
+          uniform float uBoost;
         void main() {
           vec2 p = gl_PointCoord - 0.5;
           float d = length(p);
@@ -455,7 +479,7 @@ export class WishTree {
           float halo = smoothstep(0.5, 0.08, d) * 0.68;
           float alpha = (core + halo) * vTw;
           if (alpha < 0.01) discard;
-          gl_FragColor = vec4(vColor * 1.9, alpha);
+          gl_FragColor = vec4(vColor * (1.55 + 0.35 * uBoost), alpha);
         }
       `,
     });
@@ -586,10 +610,7 @@ export class WishTree {
     starHalo.position.set(0, 2.44, -0.03);
     starHalo.scale.set(0.72, 0.72, 1);
     this.group.add(starHalo);
-    const starLight = new THREE.PointLight('#ffd690', 0.9, 2.6, 2);
-    starLight.position.set(0, 2.44, 0.1);
-    this.group.add(starLight);
-
+    this.#starHalo = starHalo;
     // ---------------- gifts under the tree ----------------
     const paperRed = new THREE.MeshPhysicalMaterial({ color: '#8f2d2a', roughness: 0.55, sheen: 0.55, sheenColor: new THREE.Color('#e5a483'), clearcoat: 0.15 });
     const paperIvory = new THREE.MeshPhysicalMaterial({ color: '#d6c5a5', roughness: 0.62, sheen: 0.5, sheenColor: new THREE.Color('#fff2d7') });
@@ -642,16 +663,70 @@ export class WishTree {
     }
 
     this.group.add(this.tagLayer);
-    this.addWishTag({ name: 'A passer-by', text: 'May every winter night keep a light on.', color: '#9d332d' });
-    this.addWishTag({ name: 'From the valley', text: 'May the first snow bring you joy all year.', color: '#2f5f48' });
+    // Hang user-facing tags on the camera-facing boughs first. The old random
+    // anchor order could bury a new wish behind the tree with no feedback.
+    this.#wishAnchors.sort((a, b) => this.#wishScore(b) - this.#wishScore(a));
+    this.#frontWishAnchors = this.#wishAnchors.filter((anchor) => anchor.z > 0.08);
+    this.#featuredWishAnchors = this.#wishAnchors
+      .filter((anchor) => anchor.y >= 1.2 && anchor.z >= 0.3)
+      .sort((a, b) => this.#featuredScore(b) - this.#featuredScore(a));
+    this.addWishTag({ name: 'A passer-by', text: 'May every winter night keep a light on.', color: '#9d332d' }, false);
+    this.addWishTag({ name: 'From the valley', text: 'May the first snow bring you joy all year.', color: '#2f5f48' }, false);
+
+    const firHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.82, 2.2, 12),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    firHit.position.set(0, 1.25, 0);
+    firHit.name = 'hit-wishing-fir';
+    firHit.userData.hotspot = 'fir';
+    this.hotspotHits.push(firHit);
+    this.group.add(firHit);
 
     void rng;
   }
 
-  addWishTag(input: WishTagInput): boolean {
-    if (this.#wishAnchors.length === 0) return false;
-    const anchor = this.#wishAnchors[this.#wishCursor % this.#wishAnchors.length];
+  #wishScore(anchor: THREE.Vector3): number {
+    return anchor.z - Math.abs(anchor.x) * 0.45 - Math.abs(anchor.y - 1.25) * 0.1;
+  }
+
+  #featuredScore(anchor: THREE.Vector3): number {
+    return anchor.z * 1.4 - Math.abs(anchor.x) * 0.32 - Math.abs(anchor.y - 1.68) * 0.2;
+  }
+
+  #releaseFreshTag(): void {
+    if (!this.#freshTag) return;
+    const fresh = this.#freshTag;
+    fresh.halo.removeFromParent();
+    fresh.halo.material.dispose();
+    fresh.pivot.scale.setScalar(1);
+    this.#freshTag = null;
+  }
+
+  #takeWishAnchor(featured: boolean): THREE.Vector3 | null {
+    if (featured) {
+      while (this.#featuredCursor < this.#featuredWishAnchors.length) {
+        const candidate = this.#featuredWishAnchors[this.#featuredCursor];
+        this.#featuredCursor += 1;
+        if (!this.#usedWishAnchors.has(candidate)) return candidate;
+      }
+    }
+    while (this.#wishCursor < this.#wishAnchors.length) {
+      const candidate = this.#wishAnchors[this.#wishCursor];
+      this.#wishCursor += 1;
+      if (!this.#usedWishAnchors.has(candidate)) return candidate;
+    }
+    if (this.#wishAnchors.length === 0) return null;
+    const fallback = this.#wishAnchors[this.#wishCursor % this.#wishAnchors.length];
     this.#wishCursor += 1;
+    return fallback;
+  }
+
+  addWishTag(input: WishTagInput, highlight = false, prominent = highlight): boolean {
+    const anchor = this.#takeWishAnchor(prominent);
+    if (!anchor) return false;
+    this.#usedWishAnchors.add(anchor);
+    if (highlight) this.#releaseFreshTag();
     const texture = this.#maps.makeWishTag(input);
     const material = new THREE.MeshStandardMaterial({
       map: texture,
@@ -663,31 +738,93 @@ export class WishTree {
     });
     const pivot = new THREE.Group();
     pivot.position.copy(anchor);
-    const stringLen = 0.11 + (this.#wishCursor % 3) * 0.035;
+    const stringLen = 0.09 + (this.#wishCursor % 3) * 0.028;
+    // Hanging a tag forward of the needles (on a slanted ribbon) keeps both
+    // visitor wishes and fresh tags readable; the old flush-with-bark knot
+    // buried them behind the next whorl in three-quarter views.
+    const lead = prominent ? 0.55 : 0.2;
+    const stringSpan = Math.hypot(stringLen, lead);
     const string = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0032, 0.0032, stringLen, 5),
+      new THREE.CylinderGeometry(0.0032, 0.0032, stringSpan, 5),
       this.#materials.ribbonGold,
     );
-    string.position.y = -stringLen / 2;
+    string.position.set(0, -stringLen / 2, lead / 2);
+    string.rotation.x = -Math.atan2(lead, stringLen);
     pivot.add(string);
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.255, 0.1275), material);
-    plane.position.set(0, -stringLen - 0.07, 0);
-    plane.rotation.y = ((this.#wishCursor * 0.618) % 1 - 0.5) * 0.75;
-    plane.rotation.z = ((this.#wishCursor * 0.414) % 1 - 0.5) * 0.08;
+    // Larger than the first pass so the paper is readable at overview scale.
+    const tagWidth = 0.42;
+    const tagHeight = 0.21;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(tagWidth, tagHeight), material);
+    plane.position.set(0, -stringLen - tagHeight / 2 - 0.01, lead);
+    const faceAngle = ((this.#wishCursor * 0.618) % 1 - 0.5) * 0.75;
+    // A freshly hung wish faces the viewer almost squarely so the ink reads;
+    // older tags keep a little natural turn on the bough.
+    plane.rotation.y = prominent ? faceAngle * 0.22 : faceAngle;
+    plane.rotation.z = ((this.#wishCursor * 0.414) % 1 - 0.5) * (prominent ? 0.03 : 0.08);
     plane.castShadow = true;
     pivot.add(plane);
-    const hole = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 5, 12), this.#materials.brass);
-    hole.position.set(-0.043, -stringLen - 0.009, 0.002);
+    const hole = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 5, 12), this.#materials.brass);
+    hole.position.set(-tagWidth * 0.2, -stringLen - 0.008, lead + 0.002);
     hole.rotation.y = plane.rotation.y;
     pivot.add(hole);
     this.tagLayer.add(pivot);
     this.#swings.push({ pivot, phase: this.#wishCursor * 1.37, amplitude: 0.035 });
     this.#tagCount += 1;
+
+    if (highlight) {
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.#maps.glow,
+          color: '#ffd07a',
+          transparent: true,
+          opacity: 0.5,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      halo.position.copy(plane.position);
+      // Sit just behind the paper so the opaque tag keeps its crisp ink and
+      // the additive glow reads as a halo around its edges rather than a veil.
+      halo.position.z -= 0.1;
+      halo.scale.set(0.72, 0.56, 1);
+      pivot.add(halo);
+      this.#freshTag = { pivot, halo, age: 0 };
+    }
+
+    this.group.updateWorldMatrix(true, true);
+    plane.getWorldPosition(this.#lastWishPosition);
+    this.#hasLastWish = true;
     return true;
   }
 
-  update(_dt: number, elapsed: number): void {
+  flare(amount = 1): void {
+    this.#flare = Math.max(this.#flare, clamp(amount, 0, 1.5));
+  }
+
+  getLastWishPosition(): THREE.Vector3 | null {
+    return this.#hasLastWish ? this.#lastWishPosition.clone() : null;
+  }
+
+  update(dt: number, elapsed: number): void {
     this.#bulbMaterial.uniforms.uTime.value = elapsed;
+    this.#flare = Math.max(0, this.#flare - dt * 0.55);
+    this.#bulbMaterial.uniforms.uBoost.value = 1 + this.#flare * 0.85;
+    this.#starHalo.scale.setScalar(0.72 + this.#flare * 0.24);
+
+    if (this.#freshTag) {
+      const fresh = this.#freshTag;
+      fresh.age += dt;
+      const t = Math.min(1, fresh.age / 0.48);
+      const pop = 0.55 + 0.45 * (1 - Math.pow(1 - t, 3));
+      const settle = Math.min(1, fresh.age / 3.6);
+      fresh.pivot.scale.setScalar(pop * (1 + 0.028 * Math.sin(fresh.age * 5.2) * (1 - settle)));
+      const glow = Math.pow(1 - settle, 1.5);
+      fresh.halo.material.opacity = 0.14 + glow * 0.56;
+      fresh.halo.scale.set(0.7 + glow * 0.22, 0.54 + glow * 0.18, 1);
+      if (fresh.age > 3.8) this.#releaseFreshTag();
+    }
+
     if (this.#reduceMotion) return;
     for (const swing of this.#swings) {
       swing.pivot.rotation.z = Math.sin(elapsed * 0.62 + swing.phase) * swing.amplitude;
@@ -705,6 +842,9 @@ export class WishTree {
       snowClumps: this.#snowClumps,
       branches: this.#branchCurves,
       wishTags: this.#tagCount,
+      visibleWishAnchors: this.#frontWishAnchors.length,
+      featuredWishAnchors: this.#featuredWishAnchors.length,
+      lastWishWorld: this.#hasLastWish ? this.#lastWishPosition.toArray() : null,
     };
   }
 }

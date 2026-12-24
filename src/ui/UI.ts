@@ -1,6 +1,6 @@
 import { byId, queryAll } from '../core/dom';
 import { safeStorage } from '../core/storage';
-import type { Experience } from '../experience/Experience';
+import type { Experience, SceneHotspot } from '../experience/Experience';
 import { MusicBox } from './MusicBox';
 import { downloadPostcard } from './Postcard';
 
@@ -9,6 +9,14 @@ export const MAX_STORED_WISHES = 8;
 export const ANONYMOUS_NAME = 'A passer-by';
 
 const SEAL_COLORS = ['#9d332d', '#2f5f48', '#a27d41'];
+const HOVER_COPY: Record<SceneHotspot, string> = {
+  glass: 'Glass · tap to shake the snow',
+  crystal: 'Crystal · call down starlight',
+  key: 'Winding key · play the carol',
+  dial: 'Clock dial · chime the hour',
+  fir: 'Wishing fir · wake the lights',
+  pond: 'Frozen pond · speed the skaters',
+};
 
 interface StoredWish {
   name: string;
@@ -48,6 +56,7 @@ export class UI {
   readonly #wishOpen = byId<HTMLButtonElement>('wish-open');
   readonly #hint = byId<HTMLElement>('hint');
   readonly #toast = byId<HTMLElement>('toast');
+  readonly #sceneTip = byId<HTMLElement>('scene-tip');
   readonly #wishDialog = byId<HTMLDialogElement>('wish-dialog');
   readonly #wishForm = byId<HTMLFormElement>('wish-form');
   readonly #wishName = byId<HTMLInputElement>('wish-name');
@@ -62,6 +71,7 @@ export class UI {
   #lastToast = { text: '', at: 0 };
   #musicBusy = false;
   #postcardBusy = false;
+  #tipHotspot: SceneHotspot | null = null;
 
   constructor(experience: Experience | null) {
     this.#experience = experience;
@@ -69,6 +79,8 @@ export class UI {
     this.#wishes = sanitiseWishes(safeStorage.get<unknown>(WISH_STORAGE_KEY, []));
     this.#restoreWishes();
     this.#bindEvents();
+    window.addEventListener('experience:hover', this.#onHover);
+    window.addEventListener('experience:hotspot', this.#onHotspot);
     this.#setActiveShot(experience?.getShotIndex() ?? 0);
     this.#hintTimer = window.setTimeout(() => this.#hideHint(), 10_000);
   }
@@ -77,8 +89,48 @@ export class UI {
     const world = this.#experience?.world;
     if (!world?.addWishTag) return;
     for (const wish of this.#wishes) {
-      world.addWishTag({ name: wish.name, text: wish.text, color: wish.color });
+      world.addWishTag({ name: wish.name, text: wish.text, color: wish.color }, { highlight: false });
     }
+  }
+
+  #onHover = (event: Event): void => {
+    const detail = (event as CustomEvent<{ hotspot: SceneHotspot | 'none'; x: number; y: number }>).detail;
+    if (!detail || detail.hotspot === 'none' || this.#wishDialog.open) {
+      this.#hideTip();
+      return;
+    }
+    if (detail.hotspot !== this.#tipHotspot) {
+      this.#tipHotspot = detail.hotspot;
+      this.#sceneTip.textContent = HOVER_COPY[detail.hotspot];
+    }
+    this.#sceneTip.classList.add('is-visible');
+    const tipWidth = this.#sceneTip.offsetWidth || 220;
+    const tipHeight = this.#sceneTip.offsetHeight || 26;
+    this.#sceneTip.style.left = `${Math.max(8, Math.min(window.innerWidth - tipWidth - 8, detail.x + 16))}px`;
+    this.#sceneTip.style.top = `${Math.max(8, Math.min(window.innerHeight - tipHeight - 8, detail.y + 20))}px`;
+  };
+
+  #onHotspot = (event: Event): void => {
+    const kind = (event as CustomEvent<{ hotspot: Exclude<SceneHotspot, 'glass'> }>).detail?.hotspot;
+    if (!kind) return;
+    this.#hideHint();
+    if (kind === 'key') {
+      void this.#onMusicToggle();
+      return;
+    }
+    if (kind === 'dial') {
+      this.#music.chime();
+      this.#showToast('The dial chimes the hour.', 1900);
+      return;
+    }
+    if (kind === 'crystal') this.#showToast('Starlight gathers in the crystal.', 1900);
+    else if (kind === 'fir') this.#showToast('The fir lights up.', 1600);
+    else if (kind === 'pond') this.#showToast('A faster spin across the ice.', 1700);
+  };
+
+  #hideTip(): void {
+    this.#tipHotspot = null;
+    this.#sceneTip.classList.remove('is-visible');
   }
 
   #bindEvents(): void {
@@ -152,6 +204,7 @@ export class UI {
       const playing = await this.#music.toggle();
       this.#musicToggle.setAttribute('aria-pressed', String(playing));
       this.#musicToggle.setAttribute('aria-label', playing ? 'Stop the music box' : 'Play the music box');
+      if (playing) this.#experience?.windKey();
       this.#showToast(playing ? 'Music box wound.' : 'Music box stopped.', 1400);
     } catch (error) {
       console.warn('[music-box] Web Audio is unavailable.', error);
@@ -166,6 +219,7 @@ export class UI {
       this.#showToast('Snow cannot fall in this scene right now.');
       return;
     }
+    this.#hideTip();
     this.#experience.shake(1);
     this.#hideHint();
   }
@@ -182,6 +236,7 @@ export class UI {
   async #onPostcard(): Promise<void> {
     if (this.#postcardBusy) return;
     this.#postcardBusy = true;
+    this.#hideTip();
     this.#postcardButton.setAttribute('aria-busy', 'true');
     try {
       await downloadPostcard(this.#experience);
@@ -197,6 +252,7 @@ export class UI {
 
   #openWishDialog(): void {
     if (this.#wishDialog.open) return;
+    this.#hideTip();
     this.#wishForm.reset();
     const lastName = this.#wishes.length > 0 ? this.#wishes[this.#wishes.length - 1].name : '';
     this.#wishName.value = lastName === ANONYMOUS_NAME ? '' : lastName;
@@ -224,13 +280,19 @@ export class UI {
     const next = [...this.#wishes, wish].slice(-MAX_STORED_WISHES);
     const saved = safeStorage.set(WISH_STORAGE_KEY, next);
     this.#wishes = next;
-    this.#experience?.world.addWishTag?.({ name: wish.name, text: wish.text, color: wish.color });
+    this.#experience?.world.addWishTag?.({ name: wish.name, text: wish.text, color: wish.color }, { highlight: true });
+    const focused = this.#experience?.focusLastWish() ?? false;
     this.#wishDialog.close('submitted');
     this.#wishForm.reset();
     this.#updateWishCount();
     this.#setWishError('');
     this.#hideHint();
-    this.#showToast(saved ? 'Your wish is on the bough.' : 'Wish hung, but this browser would not save it.', saved ? 1800 : 3400);
+    this.#showToast(
+      saved
+        ? focused ? 'Your wish is on the front bough.' : 'Your wish is on the bough.'
+        : 'Wish hung, but this browser would not save it.',
+      saved ? 1900 : 3400,
+    );
   }
 
   #updateWishCount(): void {
@@ -259,6 +321,8 @@ export class UI {
   }
 
   dispose(): void {
+    window.removeEventListener('experience:hover', this.#onHover);
+    window.removeEventListener('experience:hotspot', this.#onHotspot);
     window.clearTimeout(this.#toastTimer);
     window.clearTimeout(this.#hintTimer);
     window.clearTimeout(this.#snowClassTimer);

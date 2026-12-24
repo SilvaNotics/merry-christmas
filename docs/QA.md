@@ -2,65 +2,113 @@
 
 Last verified: 24 December 2026 (Asia/Shanghai)
 Target: The Twenty-Fifth Hour — production build (`pnpm build` → `pnpm preview`)
+Iteration: Pass 4 — performance, six direct hotspots and front-facing wish tags
 
 ## Automated checks
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | TypeScript | `tsc --noEmit` | Pass, 0 diagnostics |
-| Production build | `vite build` | Pass; JS ≈772 kB / 203 kB gzip, CSS 14 kB / 4 kB gzip |
-| Design contract lint | `designmd lint DESIGN.md` | Pass, 0 errors (warnings recorded below) |
-| Full E2E suite, Pass 2 | `playwright test` (Chromium, 1 worker) | **8 passed** in 4.9 min; the camera test has a 120 s software-WebGL budget |
-| Minimal HUD | `shell.spec.ts` | No `h1` or title block; desktop and 390×844 mobile; no overflow; controls reachable |
-| WebGL | `webgl.spec.ts` | Non-blank high and low tiers; zero console errors |
-| Interactions | `interactions.spec.ts` | Camera poses, transitioning guard, snow shake (button + glass), carol music toggle, postcard PNG download, wish validation/persistence/restore, storage-blocked fallback, mobile wish sheet |
-| Music smoke check | headless click through `#music-toggle` | `aria-pressed="true"`, toast “音乐盒上弦了。”, 0 page errors |
-| Mobile wish-sheet artifact | focused rerun after waiting for settled paint | Passed; screenshot now shows the sheet |
+| Production build | `vite build` | Pass; JS ≈ 784 kB / 207 kB gzip, CSS ≈ 15 kB / 4.3 kB gzip |
+| Design contract lint | `designmd lint DESIGN.md` | Pass: 0 errors, 8 orphaned-token warnings (see below) |
+| Full E2E suite, Pass 4 | `playwright test` (Chrome, 1 worker, SwiftShader) | **8 passed** in 2.7 min |
+| Minimal HUD | `shell.spec.ts` | No `h1` or title block; desktop 1440×900 and mobile 390×844; no overflow; controls reachable |
+| WebGL | `webgl.spec.ts` | Non-blank canvas on high and low tiers; zero console errors |
+| Interactions | `interactions.spec.ts` | Camera poses; glass shake by button and click; hover label and click for crystal, key, fir, pond, dial; key-hotspot music start/stop; music icon start/stop; wish validation, save, focus, restore; storage-blocked fallback; 1600×1000 PNG postcard download; mobile wish sheet |
+| Final visual review | local captures listed below | Hover tip readable; centered Mira tag visible in front of the boughs with dark ink; postcard title/subtitle do not collide |
 
-The headless browser uses SwiftShader software WebGL. Its frame time is not a hardware performance claim; headless runs are used for correctness, visual inspection, and structural counts. The full suite takes about five minutes because camera moves are evaluated after rendered frames, not by sleeping. The mobile wish screenshot uses the reduced-motion stylesheet and a wait for the software compositor; headless CSS animations otherwise can remain at their first frame under full software WebGL load.
+The headless browser uses SwiftShader software WebGL, so its frame rate is not a hardware performance claim. Headless runs establish correctness, visual inspection and structural counts. Camera moves are polled after rendered frames; the first interaction test has a 180 s software-rendering budget. On that software renderer the adaptive guard demonstrably steps DPR down and then turns bloom off, while the overview still rendered correctly with zero errors.
 
-## Render audit — Pass 2 (high tier, 1440×900)
+## Render audit — Pass 4 final (high tier, 1440×900, DPR 1)
 
-Source: [`docs/perf-v4.json`](./perf-v4.json), captured with `scripts/measure.mjs` against the preview build. Baseline Pass 1 is preserved in [`docs/perf-v3.json`](./perf-v3.json).
+Raw source: [`docs/perf.json`](./perf.json), captured with `scripts/measure.mjs` against the built preview. Earlier snapshot files were removed from version control; their numbers are kept in the history below and in [`docs/OPTIMIZATION_LOG.md`](./OPTIMIZATION_LOG.md).
 
-| Metric | Pass 1 (baseline) | Pass 2 |
-| --- | --- | --- |
-| Quality tier / DPR | high / 1 | high / 1 |
-| Draw calls per frame (shadow + composer passes included) | 1636 | 1758 |
-| Triangles per frame (passes included) | 605,525 | 651,097 |
-| Geometries / textures | 357 / 45 | 385 / 46 |
-| Fir audit | 52,000 needles; 39 ornaments; 154 bulbs; 138 snow clumps; 360 branch curves; 6 gifts; 2 starter tags | same, with more visible bulbs and rebuilt smooth snow pillows |
-| Architecture | 1 chapel; 4 houses; 23 windows; 4 smoke sources | plus 5 door wreaths; 436 source meshes |
-| Terrain and atmosphere | 3 lamps; 1 pond; 520 glints; 1500 flakes; 44 smoke puffs | plus 37 garland bulbs on two catenaries, 1 snowman, 1 robin |
-| Console errors | 0 | 0 |
+| Metric | Pass 1 | Pass 2 | Pass 3 | **Pass 4** |
+| --- | --- | --- | --- | --- |
+| Quality tier / DPR / bloom | high / 1 / on | high / 1 / on | high / 1 / on | **high / 1 / on** |
+| Draw calls per frame (shadow + composer passes) | 1,636 | 1,758 | 755 | **515** |
+| Triangles per frame (all passes) | 605,525 | 651,097 | 651,099 | **288,557** |
+| Geometries / textures | 357 / 45 | 385 / 46 | 271 / 47 | **277 / 47** |
+| Console errors | 0 | 0 | 0 | **0** |
 
-The visual quality bar, not raw counts, decides acceptance. Counts include the shadow pass, bloom, output and grade passes. Reducing draw calls is the first task of Pass 3; it is tracked openly rather than hidden.
+Change from Pass 3 to Pass 4: draw calls −240 (−31.8%, 755 → 515); triangle submissions −362,542 (−55.7%, 651,099 → 288,557). Change from Pass 2 peak: draw calls −70.7% (1,758 → 515), triangles −55.7% (651,097 → 288,557). Triangle count falls because the extra shadow-casting light passes and four point lights were trimmed: only the key directional and the warm spot still render shadows, and the maps are now rendered once because every lit object is static.
 
-## Visual acceptance checklist — Pass 2
+### Final audit contents (high tier)
 
-- [x] Full-screen 3D is the foreground; no title block or editorial framing.
-- [x] Brass orrery vessel reads as a crafted instrument: walnut layers, engraved scales, dial, key, crystal.
-- [x] Wishing fir has layered needle volume, irregular silhouette, baubles, ribbon, snow, crown star, and visible warm/amber/ice/ruby lights.
-- [x] Chapel and four distinct lit shop houses are readable at overview scale; all five doors carry evergreen wreaths.
-- [x] Frozen pond, skaters, cobbled path, three lamps, two fairy-light catenaries, and the snowman/robin create a lived-in town rather than a tree on a disc.
-- [x] Snowfall, smoke, skating and light breathing are visible in motion; reduced-motion mode remains usable.
-- [x] HUD controls remain minimal and functional on desktop and mobile.
-- [x] Postcard export has the live frame, title and decoration without collisions (verified in `postcard.png`).
-- [x] Superseded Pass 1 screenshots removed; Pass 2 set captured at both aspect ratios.
-- [ ] Pass 3 final comparison (jewel colour, mechanical life, draw-call reduction) — in progress.
+- **Stage:** 6 lights — hemisphere, warm key directional, cool moon rim directional, warm spot, cool rim point, table fill point. Three lamp posts carry 0 real point lights; the crown star carries 0. No point light sits inside the fir.
+- **Globe vessel:** Fresnel shader glass; rotating horizon bezel; swaying meridian cradle; rotating crystal and pulsing glint; three hotspots registered (`crystal`, `key`, `dial`).
+- **Terrain:** 3 lamp posts, 1 frozen pond, 520 snow sparkles, 2 fairy-light catenaries with 37 bulbs, 1 snowman, 1 robin; 161 source meshes folded into 16 material buckets; 3 enlarged lamp pools plus a 2.5×1.7 additive fir pool.
+- **Architecture:** 1 chapel, 4 houses, 23 lit windows, 5 door wreaths, 4 smoke sources; 372 source meshes folded into 39 buckets, 103 meshes remain, 64 left unmerged by design.
+- **Fir:** 52,000 needles, 39 ornaments, 154 bulbs, 138 soft snow clumps, 360 branch curves, 6 gifts, 2 starter wish tags. The final anchor audit reports 36 visible front-facing anchors and 4 featured visitor anchors on camera-facing upper boughs.
+- **Skaters / weather:** 2 skaters with a timed speed boost; 1,500 three-dimensional snowflakes inside the glass; 44 smoke puffs from 4 chimneys.
+
+### Performance architecture
+
+- **Static shadows:** `renderer.shadowMap.autoUpdate = false` with an initial `needsUpdate = true`. The facade, terrain and fir are static; moving skaters keep their geometry but reuse the initial shadow map. A/B captures with static and dynamic shadow updates were visually identical for the lit set.
+- **Pixel budgets:** `fitQualityToViewport` caps the high tier at 1.9 MP (DPR floor 0.7, DPR cap 1.5), medium at 1.15 MP and low at 0.8 MP. A 1440×900 DPR-1 window renders at DPR 1; Retina and ultrawide screens no longer render needlessly large buffers.
+- **Cheaper shading:** high-tier MSAA is 2×; high bloom is 0.38; PCF soft shadows are limited to two casters. The four removed point lights were replaced with additive glow pools/sprites and raised directional/spot fill, restoring warm snow without four extra per-fragment light loops.
+- **Adaptive fallback:** after a 2.5 s warm-up, a two-second window under 29 fps lowers DPR by 0.8× (floor 0.66) through the real resize path; if it is still slow at the floor, bloom is disabled at runtime. This was observed in a 1440×900 SwiftShader run (tier stayed high; dpr stepped 1 → 0.66; `bloom` changed true → false; 515 → 502 draw calls). No scene geometry, copy or controls are removed.
+- **Static merge:** unchanged from Pass 3 for facades and terrain; hit targets added after merging so invisible hotspot geometry never inflates buckets.
+
+## Interaction acceptance
+
+### Direct 3D hotspots
+
+Ray targets are invisible meshes attached to real parts. Interior targets (crystal, key, dial, fir, pond) are tested first and sorted by distance; only when none is hit does the enclosing glass answer. Hover is mouse-only and emits a small English label near the pointer.
+
+| Part | Hover copy | Click response | Visual/physical evidence |
+| --- | --- | --- | --- |
+| Glass | `Glass · tap to shake the snow` | same pulse as the Snow control | snow-flake column impulse and shimmer |
+| Crystal finial | `Crystal · call down starlight` | glint opacity/size surge, crystal spin accelerates, fir bulbs boost, small snow stir | `triggerStarlight`; shared tree flare |
+| Winding key | `Winding key · play the carol` | key spins, music box toggles | `windKey`; icon `aria-pressed` and toast verified in E2E |
+| Clock dial | `Clock dial · chime the hour` | all three hands whirl, then decay to real time; Web Audio bell flourish | `triggerDial`; `MusicBox.chime` uses a dedicated post-compressor send so it sounds even when the melody is off |
+| Wishing fir | `Wishing fir · wake the lights` | bulb size/brightness and star halo surge for ~3 s, snow stirs | `tree.flare`; fir hit cylinder covers trunk/canopy |
+| Frozen pond | `Frozen pond · speed the skaters` | skater pace rises up to 2.8× then eases back | `skaters.boost`; audit exposes current `boost` |
+
+The automated interaction flow moves the real mouse to projected hotspot centres, reads the rendered label, and clicks through `pointerdown/pointerup` → raycaster → world effect → toast/audio. The partial-credit positions are computed with `__EXPERIENCE__.getHotspotScreenPoint(kind)` only to move the pointer; they are not direct API triggers.
+
+### Wish prominence after submit
+
+- The tag texture is still 512×256 paper with ink, name and vermilion star seal; the 3D tag is now 0.42×0.21 local units.
+- Visitor-facing anchors are selected from branches with forward direction (`dz > 0.2`) or one per whorl, then sorted by front visibility. The new highlighted wish prefers a featured upper-front branch and never reuses an occupied anchor. The final render audit reports 36 visible anchors and 4 featured anchors; the submitted test wish is added as the next tag without reusing an anchor.
+- Every tag hangs forward of the branch on a slanted gold ribbon: 0.2 units forward for starter tags, 0.55 for visitor tags. This is the actual fix for tags being buried in needles.
+- The new tag pops in over 0.48 s (scale 0.55 → 1 with a decaying 2.8% pulse) and carries a warm additive halo drawn just behind the opaque paper so text stays crisp; the halo fades over 3.8 s. It faces the viewer almost squarely (22% of the older random turn).
+- `Experience.focusLastWish()` sets shot 1, releases interaction, and eases the camera over 0.85 s (or snaps under reduced motion) to a position offset `(0.34, 0.26, 5.35) × fit` from the new tag, where `fit = max(1, min(1.5, 0.95 / aspect))`; the controls target is the tag itself, so it settles at screen centre. E2E verifies the shot index changes to 1 and the tween finishes. Toast: `Your wish is on the front bough.`
+- Restored visitor wishes also use the prominent featured-anchor path, so reloaded walls of tags remain on the front boughs; only the fresh one gets the halo/pop.
+
+### Audio, storage, postcard
+
+- Music: original 3/4, 92 bpm, G-major 16-bar music-box arrangement of *We Wish You a Merry Christmas*, scheduled with Web Audio; no audio downloads. Key hotspot, icon and keyboard activation all route through the same toggle.
+- Wishes are saved in guarded localStorage; when storage throws, the tag still appears and the toast reports it was not saved. Screenshot and automated checks cover both.
+- Postcard downloads as `the-twenty-fifth-hour-postcard.png` at 1600×1000; inspected: title `Merry Christmas`, subtitle, artwork, caption and `No. 25` do not overlap.
+
+## Visual acceptance checklist — Pass 4
+
+- [x] Full-screen 3D remains the only protagonist; no title block, standfirst, chapter rail or editorial frame.
+- [x] Vessel reads as a crafted brass orrery on walnut: turned plinth, 84 brass beads, engraved scales, readable clock dial, winding key, Fresnel glass, faceted crystal finial.
+- [x] Wishing fir reads as lit from within: 52k needle-volume crown, soft snow pillows, jewel ornaments, velvet ribbon, warm/amber/ice/ruby bulbs, crown star; close-up `shot-tree.png` inspected.
+- [x] Chapel, four distinct lit shop houses, cobbled path, three lamps, two lit catenary garlands, frozen pond with two leaning skaters, snowman and robin remain intact at close range and mobile scale.
+- [x] Hotspot responses have visible physical outcomes and readable English feedback; hover labels point only to actual ray targets.
+- [x] A submitted wish is unmistakable: it faces the camera on the front of the upper fir, is centered, and its paper/ink stay legible; screenshot `wish-focused.png` inspected.
+- [x] Reduced-motion, low-tier and mobile paths remain usable; mobile screenshot shows the whole vessel fitting 390×844 with controls reachable.
+- [x] Final postcard exported and visually inspected; English-only UI copy across HUD, wish sheet, toast and postcard.
+- [x] Superseded diagnostic captures removed from the local QA folder; generated captures are git-ignored and no binary assets are tracked.
 
 ## Design-lint warnings
 
-The root `DESIGN.md` passes with 0 errors and 8 warnings. Warnings are orphaned-token notices for palette entries kept as documented fallbacks, not component failures. Re-run `pnpm design:lint` for the live list.
+`@google/design.md` 0.5.0 reports 0 errors and 8 `orphaned-tokens` warnings. They are palette entries kept as documented fallbacks/accents (e.g. `colors.neutral`, `colors.moon`) that are not referenced directly by a component. No component references a missing token and the YAML contract passes. Re-run `pnpm design:lint` for the live list.
 
-## Screenshot set
+## Generated visual artifacts (local only, never committed)
 
-- [`scene.png`](./screenshots/scene.png) — overview, 1440×900
-- [`shot-tree.png`](./screenshots/shot-tree.png) — wishing fir view
-- [`shot-pond.png`](./screenshots/shot-pond.png) — frozen pond view
-- [`shot-town.png`](./screenshots/shot-town.png) — shop row view
-- [`scene-mobile.png`](./screenshots/scene-mobile.png) — overview, 390×844
-- [`postcard.png`](./screenshots/postcard.png) — exported 1600×1000 postcard
-- [`wish-mobile.png`](./screenshots/wish-mobile.png) — wish sheet at 390×844
+All files below live in git-ignored `docs/screenshots/`. They are regenerated with `scripts/capture.mjs`, `scripts/export-postcard.mjs` or the E2E flow after a visual change; none is part of the repository tree or required at runtime.
 
-Screenshots are regenerated with `scripts/capture.mjs`, `scripts/export-postcard.mjs` or the E2E flow against the preview/dev build after every visual pass; superseded images are deleted rather than archived in the deliverable.
+- `scene.png` — overview, 1440×900 (local high-tier visual; slow SwiftShader runs may show the adaptive DPR/bloom fallback)
+- `tags-default.png` — default tag placement check
+- `shot-tree.png`, `shot-pond.png`, `shot-town.png` — detail views
+- `scene-mobile.png` — overview, 390×844
+- `postcard.png` — exported 1600×1000 postcard
+- `hotspot-hover.png` — crystal hover label over the overview
+- `wish-focused.png` — after submitting the Mira wish: centered readable tag over the upper fir, toast visible
+- `wish-mobile.png` — wish sheet at 390×844 (when regenerated by a mobile run)
+
+`.gitignore` excludes `docs/screenshots/`, `dist/`, `test-results/`, `playwright-report/` and other build outputs. Earlier PNG history remains in old Git commits; the current tree and all future commits track only text/source/design files and lockfiles.

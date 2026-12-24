@@ -26,11 +26,11 @@ export interface QualityInput {
 
 const CAPS: Record<QualityTier, Omit<QualitySettings, 'tier' | 'dpr'>> = {
   high: {
-    dprCap: 2,
+    dprCap: 1.5,
     bloom: true,
     bloomStrength: 0.18,
     bloomRadius: 0.38,
-    msaaSamples: 4,
+    msaaSamples: 2,
     shadowMapSize: 2048,
     softShadows: true,
     snowCount: 1500,
@@ -93,4 +93,22 @@ export function lowerQuality(current: QualitySettings): QualitySettings | null {
   if (current.tier === 'high') return buildQuality('medium', Math.min(current.dpr, 1.25));
   if (current.tier === 'medium') return buildQuality('low', 1);
   return null;
+}
+
+/**
+ * Keep the framebuffer inside a sensible pixel budget on large/Retina
+ * displays. A 1440x900 DPR-1 window stays at DPR 1; a 2x laptop no longer
+ * renders 5+ megapixels just because `devicePixelRatio` is 2.
+ */
+export function fitQualityToViewport(
+  quality: QualitySettings,
+  width: number,
+  height: number,
+): QualitySettings {
+  const budgets: Record<QualityTier, number> = { high: 1_900_000, medium: 1_150_000, low: 800_000 };
+  const floor = quality.tier === 'low' ? 0.6 : 0.7;
+  const area = Math.max(1, width * height);
+  const budgetDpr = Math.sqrt(budgets[quality.tier] / area);
+  const dpr = Math.min(quality.dpr, Math.max(floor, budgetDpr));
+  return dpr === quality.dpr ? quality : { ...quality, dpr };
 }

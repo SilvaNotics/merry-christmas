@@ -9,6 +9,7 @@ import type { QualitySettings } from './quality';
 export interface PostStack {
   render(dt: number, elapsed: number): void;
   setSize(width: number, height: number, pixelRatio?: number): void;
+  setBloomEnabled(enabled: boolean): void;
   dispose(): void;
   readonly composer: EffectComposer;
 }
@@ -110,6 +111,9 @@ export function createPostStack(
       if (typeof pixelRatio === 'number') composer.setPixelRatio(pixelRatio);
       composer.setSize(Math.max(2, width), Math.max(2, height));
       if (bloomPass) bloomPass.resolution.set(Math.max(2, width), Math.max(2, height));
+    },
+    setBloomEnabled(enabled: boolean): void {
+      if (bloomPass) bloomPass.enabled = enabled;
     },
     dispose(): void {
       renderPass.dispose();

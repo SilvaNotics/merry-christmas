@@ -117,7 +117,7 @@ Purple, indigo, neon cyan, gradient text, and multicolor rainbow light strings a
 
 ## Typography
 
-Web chrome uses Karla for every control, toast and label — a restrained humanist sans chosen for small functional text. Italiana appears only inside the model's plaque, the wish-sheet heading, paper wish tags, and exported postcards, never as a page title.
+The interface is English-only. Web chrome uses Karla for every control, toast, hover label and field — a restrained humanist sans chosen for small functional text. Italiana appears only inside the model's plaque, the wish-sheet heading, paper wish tags, and exported postcards, never as a page title. The only non-English words in the artwork are the four hand-painted French shop signs belonging to the miniature town itself.
 
 - **UI (`13px / 1.4`, weight 500):** Icon-button tooltips and Latin numerals such as `25`.
 - **UI label (`12px / 1.6`):** Short action controls such as `Wish` and toast messages.
@@ -135,7 +135,7 @@ The canvas is full-bleed. HUD items live at the four edges and never cover the g
 │                                            │
 │             [ the 3D cloche ]              │
 │                                            │
-│  ⚑ Wish       • • • •     Drag to orbit · Tap for snow │
+│  ⚑ Wish      • • • •      Drag to orbit · Tap for snow   │
 └────────────────────────────────────────────┘
 ```
 
@@ -144,6 +144,7 @@ The canvas is full-bleed. HUD items live at the four edges and never cover the g
 - Bottom-left: wish tag control, icon + `Wish`.
 - Bottom-center: four 44×44 invisible hit areas each drawing a 6–9px dot; active dot grows to 9px and turns lamplight.
 - Bottom-right: one short hint that fades after first interaction or 9 seconds.
+- Cursor labels: a single-line English hover tag near the pointer names the 3D hotspot under it; it never uses a card or border.
 - Edge inset: 24px on desktop and 16px on mobile. Safe-area insets are respected.
 - On screens under 720px wide, the hint hides immediately and the remaining controls keep their positions.
 
@@ -168,7 +169,7 @@ UI has no cards, glass panels, or drop shadows. Depth belongs to the 3D scene: t
 
 ## Voice & Content Strategy
 
-The interface speaks in short, literal English. Controls name what they do: `Wish`, `Snow`, `Postcard`, `Music`. Empty states invite one action instead of describing atmosphere. The story lives in the model, not in chrome. No "Explore the magic", no faux-French slogans, no luxury adjectives, no emoji, no exclamation marks.
+The interface speaks in short, literal English. Controls name what they do: `Wish`, `Snow`, `Postcard`, `Music`; hotspot labels pair the part with its effect (`Crystal · call down starlight`). Toasts report what just happened in one short sentence. Empty states invite one action instead of describing atmosphere. The story lives in the model, not in chrome. No "Explore the magic", no faux-French slogans, no luxury adjectives, no emoji, no exclamation marks.
 
 ## Components
 
@@ -181,11 +182,22 @@ Clickable reset to the wide view. Plain `25` in Karla 600, porcelain, 15px; on h
 ### View dots
 Four equally spaced hit areas. Inactive dot 6px porcelain at 34%; active dot 9px lamplight; focus ring on the hit area. `aria-label` names the view (Overview, Wishing fir, Frozen pond, Shop row).
 
+### Scene hotspots
+
+Invisible ray targets sit on real modelled parts and are found by the same tap/raycast path on pointer and touch. Hovering with a mouse shows an 11px Karla label offset 16px right and 20px below the pointer, clamped to the viewport. The label disappears on drag, leave, dialog open, or whenever no hotspot is under the cursor.
+
+- **Glass** — `Glass · tap to shake the snow`; tap pulses flakes and snow sparkle.
+- **Crystal finial** — `Crystal · call down starlight`; tap spins the crystal, flares its star glint and the fir bulbs, and stirs the snow.
+- **Winding key** — `Winding key · play the carol`; tap spins the key and toggles the music box.
+- **Clock dial** — `Clock dial · chime the hour`; tap whirls the hands and plays a short Web Audio bell flourish.
+- **Wishing fir** — `Wishing fir · wake the lights`; tap surges the bulb shader and halo, with a light snow stir.
+- **Frozen pond** — `Frozen pond · speed the skaters`; tap doubles the skaters' pace for a few seconds.
+
 ### Wish sheet
-A warm paper sheet (`#eee3cb`) appended beneath a thin hanging line, maximum 480px. Title "Leave a wish", helper "Saved only on this device", optional name, a 48-character wish field, and one submit button "Hang it up". No color picker unless it is actually needed. On submit the sheet leaves and the tag appears on the 3D fir.
+A warm paper sheet (`#eee3cb`) appended beneath a thin hanging line, maximum 480px. Title "Leave a wish", helper "Saved only on this device", optional name, a 48-character wish field, and one submit button "Hang it up". No color picker unless it is actually needed. On submit the sheet leaves, the 0.36×0.18 paper tag pops onto the next camera-facing bough with a warm halo and brief emissive glow, and the camera eases to centre it; the toast says "Your wish is on the front bough."
 
 ### Postcard
-Exported at 1600×1000 with the live canvas framed by a vermilion paper margin, the line "Merry Christmas", and the wish "May the winter night keep a light, and the way home keep its snow." The artwork may use the display faces; HUD never does.
+Exported at 1600×1000 with the live canvas framed by a vermilion paper margin, the line "Merry Christmas", and the subtitle "May the winter night keep a light, and the way home keep its snow." The artwork may use the display faces; HUD never does.
 
 ## Do's and Don'ts
 
@@ -194,6 +206,9 @@ Exported at 1600×1000 with the live canvas framed by a vermilion paper margin, 
 - Spend polygon budget and shading work on the fir, architecture, glass, brass rings, clockwork, snow and ice.
 - Keep at most five pieces of persistent copy visible.
 - Use warm light sources tied to real objects: windows, lamps, bulbs, candles, star.
+- Give pointer and touch users immediate physical feedback for every interactive model part, and a text label only when hovered.
+- Keep wish tags on the camera-facing side, large enough to read, and acknowledge a new wish with motion plus framing.
+- Protect frame time with pixel budgets, static shadow maps, merged static meshes and a fast adaptive fallback before reducing visual richness.
 - Check every change in a real browser at 1440×900 and 390×844.
 - Make controls accessible by name and keyboard even when they are visually just an icon or dot.
 
@@ -202,5 +217,6 @@ Exported at 1600×1000 with the live canvas framed by a vermilion paper margin, 
 - No cream-on-forest "luxury magazine" typography; no all-caps micro-labels; no French slogans in the HUD.
 - No purple/indigo gradient, glow text, glassmorphism card, pill cluster, emoji, or rainbow orb.
 - No bloom on every highlight; only light sources may bloom.
+- No Chinese characters, bilingual microcopy, decorative French slogans or other non-English interface copy; shop signs painted onto the miniature are part of the model.
 - No generic snow-landing hero built from cubes, cones and untextured balls.
 - Do not add text to compensate for weak modelling. Improve the model instead.

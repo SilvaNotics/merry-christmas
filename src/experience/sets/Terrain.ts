@@ -202,7 +202,7 @@ function createLampPost(
   const halo = new THREE.Sprite(glowMaterial);
   halo.position.set(0.2, lanternY, 0);
   halo.scale.setScalar(0.64);
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06), poolMaterial);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 1.42), poolMaterial);
   pool.rotation.x = -Math.PI / 2;
   pool.position.y = 0.015;
   pool.renderOrder = 2;
@@ -391,6 +391,8 @@ function createSnowman(context: WorldContext): THREE.Group {
 
 export class Terrain {
   readonly group = new THREE.Group();
+  readonly hotspotHits: THREE.Mesh[] = [];
+  readonly hotspotPoints = { pond: new THREE.Vector3(POND.x, POND.y + 0.04, POND.z) };
   #sparkleMaterial: THREE.ShaderMaterial;
   #sparkleCount = 0;
   #garlandMaterial: THREE.ShaderMaterial | null = null;
@@ -543,7 +545,7 @@ export class Terrain {
       map: maps.glow,
       color: '#ffac56',
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -553,8 +555,10 @@ export class Terrain {
       [-0.1, 1.86, -0.08],
       [1.95, 0.68, -0.13],
     ];
-    lampSpots.forEach(([x, z, rot], index) => {
-      const lamp = createLampPost(context, materials.glowWarm, poolMaterial, quality.tier !== 'low' || index === 0);
+    lampSpots.forEach(([x, z, rot]) => {
+      // The luminous core, halo sprite and additive snow pool carry the
+      // lighting; real point lights here cost more than they showed.
+      const lamp = createLampPost(context, materials.glowWarm, poolMaterial, false);
       lamp.position.set(x, terrainHeightAt(x, z), z);
       lamp.rotation.y = rot;
       this.group.add(lamp);
@@ -724,6 +728,38 @@ export class Terrain {
     const terrainMerge = mergeStaticMeshes(this.group);
     this.#mergedSourceMeshes = terrainMerge.sourceMeshes;
     this.#mergedBuckets = terrainMerge.mergedMeshes;
+
+    // The fir's warm halo spilling onto the cobbles and snow apron, restoring
+    // the glow once carried by a costly real point light.
+    const firPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.5, 1.7),
+      new THREE.MeshBasicMaterial({
+        map: maps.glow,
+        color: '#ffb265',
+        transparent: true,
+        opacity: 0.17,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    firPool.rotation.x = -Math.PI / 2;
+    firPool.position.set(TREE_POS.x, terrainHeightAt(TREE_POS.x, TREE_POS.z + 0.1) + 0.035, TREE_POS.z + 0.12);
+    firPool.renderOrder = 2;
+    firPool.name = 'fir-warm-pool';
+    this.group.add(firPool);
+
+    const pondHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 0.22, 24),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    pondHit.position.copy(this.hotspotPoints.pond);
+    pondHit.scale.set(POND.rx * 0.95, 1, POND.rz * 0.95);
+    pondHit.rotation.y = POND.rot;
+    pondHit.name = 'hit-frozen-pond';
+    pondHit.userData.hotspot = 'pond';
+    this.hotspotHits.push(pondHit);
+    this.group.add(pondHit);
   }
 
   update(_dt: number, elapsed: number): void {

@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-24T13:30:09.658Z",
+  "capturedAt": "2026-12-24T15:04:23.203Z",
   "url": "http://127.0.0.1:5174/",
   "viewport": {
     "width": 1440,
@@ -11,24 +11,33 @@
     {
       "tier": "high",
       "dpr": 1,
+      "bloom": true,
       "fps": 60,
       "shot": 0,
       "shakes": 0,
-      "drawCalls": 755,
-      "triangles": 651099,
-      "geometries": 271,
+      "hoveredHotspot": "none",
+      "drawCalls": 515,
+      "triangles": 288557,
+      "geometries": 277,
       "textures": 47,
       "world": {
         "sets": {
           "stage": {
             "type": "stage",
-            "lights": 4
+            "lights": 6,
+            "lampsPointLights": 0,
+            "interiorFill": "additive pools and directionals"
           },
           "globe": {
             "type": "snow-globe",
             "rings": 2,
             "baseSegments": 15,
             "glass": "fresnel-shader",
+            "hotspots": [
+              "crystal",
+              "key",
+              "dial"
+            ],
             "moving": {
               "meridianCradle": "sway",
               "horizonBezel": "rotate",
@@ -67,12 +76,20 @@
             "bulbs": 154,
             "gifts": 6,
             "snowClumps": 138,
-            "branches": 360,
-            "wishTags": 2
+            "branches": 367,
+            "wishTags": 2,
+            "visibleWishAnchors": 36,
+            "featuredWishAnchors": 4,
+            "lastWishWorld": [
+              -0.4054080868693766,
+              1.2676741400808824,
+              0.670884537436844
+            ]
           },
           "skaters": {
             "type": "skaters",
-            "count": 2
+            "count": 2,
+            "boost": 0
           },
           "weather": {
             "type": "weather",

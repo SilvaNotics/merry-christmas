@@ -178,6 +178,26 @@ export class MusicBox {
     return true;
   }
 
+  /** A short clock-bell flourish for the dial hotspot, independent of the melody bus. */
+  chime(): void {
+    if (this.#disposed) return;
+    try {
+      if (!this.#ctx) this.#setup();
+      const ctx = this.#ctx;
+      const dry = this.#compressor;
+      const send = this.#reverbSend;
+      if (!ctx || !dry || !send) return;
+      if (ctx.state === 'suspended') void ctx.resume();
+      const start = ctx.currentTime + 0.04;
+      const bells: Array<[number, number]> = [
+        [79, 0], [74, 0.13], [71, 0.26], [67, 0.39], [74, 0.56], [79, 0.8], [86, 0.98],
+      ];
+      for (const [note, offset] of bells) this.#ringGong(freq(note), start + offset, dry);
+    } catch (error) {
+      console.warn('[music-box] chime is unavailable.', error);
+    }
+  }
+
   dispose(): void {
     this.#disposed = true;
     this.stop();
@@ -225,6 +245,30 @@ export class MusicBox {
     if (document.hidden) void this.#ctx.suspend();
     else void this.#ctx.resume();
   };
+
+  #ringGong(frequency: number, time: number, target: AudioNode): void {
+    const ctx = this.#ctx;
+    const send = this.#reverbSend;
+    if (!ctx || !send) return;
+    const partials: Array<[number, number]> = [[1, 0.55], [2.01, 0.24], [2.99, 0.12], [4.12, 0.06], [5.43, 0.028]];
+    for (const [ratio, level] of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(frequency * ratio, time);
+      const env = ctx.createGain();
+      const peak = level * 0.11;
+      const decay = 1.25 / Math.sqrt(ratio);
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.exponentialRampToValueAtTime(peak, time + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + decay);
+      osc.connect(env);
+      env.connect(target);
+      env.connect(send);
+      osc.start(time);
+      osc.stop(time + decay + 0.05);
+      osc.onended = () => env.disconnect();
+    }
+  }
 
   #makeImpulse(ctx: AudioContext, seconds: number, decay: number): AudioBuffer {
     const rate = ctx.sampleRate;

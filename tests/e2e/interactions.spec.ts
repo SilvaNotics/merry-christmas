@@ -7,6 +7,7 @@ interface ExperienceHandle {
   getShakeCount(): number;
   audit(): Record<string, unknown>;
   setShot(index: number, options?: { immediate?: boolean }): void;
+  getHotspotScreenPoint(kind: string): { x: number; y: number } | null;
 }
 
 async function boot(page: Page, query = ''): Promise<void> {
@@ -20,11 +21,20 @@ async function boot(page: Page, query = ''): Promise<void> {
   await page.waitForTimeout(350);
 }
 
+async function hotspotPoint(page: Page, kind: string): Promise<{ x: number; y: number }> {
+  const point = await page.evaluate(
+    (name) => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getHotspotScreenPoint(name),
+    kind,
+  );
+  if (!point) throw new Error(`Hotspot ${kind} has no projected screen position`);
+  return point;
+}
+
 test.describe('winter window interactions', () => {
-  test('camera dots, glass shake, music box and postcard export work', async ({ page }) => {
+  test('camera dots, glass shake, hotspots, carol and postcard export work', async ({ page }) => {
     // Software WebGL in headless CI renders the full-quality scene slowly;
     // this path deliberately waits for real camera moves and rendered frames.
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
@@ -80,10 +90,44 @@ test.describe('winter window interactions', () => {
     await expect.poll(async () => page.evaluate(
       () => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getShakeCount(),
     )).toBe(1);
-    await page.mouse.click(720, 320);
+    // Upper-left glass, clear of the fir, crystal and key targets.
+    await page.mouse.click(470, 235);
     await expect.poll(async () => page.evaluate(
       () => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getShakeCount(),
     )).toBe(2);
+
+    // Direct 3D hotspots: a hover label names the part, and clicking answers.
+    const crystal = await hotspotPoint(page, 'crystal');
+    await page.mouse.move(crystal.x, crystal.y);
+    await expect(page.locator('#scene-tip')).toHaveClass(/is-visible/);
+    await expect(page.locator('#scene-tip')).toContainText('Crystal');
+    await page.mouse.click(crystal.x, crystal.y);
+    await expect(page.locator('#toast')).toHaveText('Starlight gathers in the crystal.');
+
+    const fir = await hotspotPoint(page, 'fir');
+    await page.mouse.click(fir.x, fir.y);
+    await expect(page.locator('#toast')).toHaveText('The fir lights up.');
+
+    const pond = await hotspotPoint(page, 'pond');
+    await page.mouse.click(pond.x, pond.y);
+    await expect(page.locator('#toast')).toHaveText('A faster spin across the ice.');
+
+    const dial = await hotspotPoint(page, 'dial');
+    await page.mouse.click(dial.x, dial.y);
+    await expect(page.locator('#toast')).toHaveText('The dial chimes the hour.');
+
+    // Winding key starts and stops the carol without using the HUD icon.
+    const key = await hotspotPoint(page, 'key');
+    await page.mouse.move(key.x, key.y);
+    await expect(page.locator('#scene-tip')).toContainText('Winding key');
+    await page.mouse.click(key.x, key.y);
+    await expect(page.locator('#music-toggle')).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
+    await expect(page.locator('#music-toggle')).toHaveAttribute('aria-label', 'Stop the music box');
+    await expect(page.locator('#toast')).toHaveText('Music box wound.');
+    const keyAgain = await hotspotPoint(page, 'key');
+    await page.mouse.click(keyAgain.x, keyAgain.y);
+    await expect(page.locator('#music-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#toast')).toHaveText('Music box stopped.');
 
     // The synthesized "We Wish You a Merry Christmas" carol, toggled from the note icon.
     const music = page.getByRole('button', { name: 'Play the music box' });
@@ -126,7 +170,13 @@ test.describe('winter window interactions', () => {
     await expect(page.locator('#wish-count')).toHaveText(String(wishText.length));
     await page.locator('.wish-submit').click();
     await expect(page.locator('#wish-dialog')).not.toBeVisible();
-    await expect(page.locator('#toast')).toHaveText('Your wish is on the bough.');
+    await expect(page.locator('#toast')).toHaveText('Your wish is on the front bough.');
+    await expect.poll(async () => page.evaluate(
+      () => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getShotIndex(),
+    )).toBe(1);
+    await expect.poll(async () => page.evaluate(
+      () => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.isTransitioning(),
+    ), { timeout: 12_000 }).toBe(false);
     await expect.poll(async () => page.evaluate(() => {
       const audit = (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.audit() as {
         world: { sets: { tree: { wishTags: number } } };

@@ -161,10 +161,10 @@ export class Stage {
     });
 
     // --- lighting: warm key from camera-left, cold moon rim, quiet ambient ---
-    const hemi = new THREE.HemisphereLight('#a2c4df', '#22130c', 0.24);
+    const hemi = new THREE.HemisphereLight('#a7c6dd', '#4a2e1a', 0.4);
     this.group.add(hemi);
 
-    this.keyLight = new THREE.DirectionalLight('#ffe0b0', 1.1);
+    this.keyLight = new THREE.DirectionalLight('#ffdda8', 1.58);
     this.keyLight.position.set(5.4, 8.2, 6.8);
     this.keyLight.target.position.set(0, 2.1, 0);
     this.keyLight.castShadow = true;
@@ -179,12 +179,12 @@ export class Stage {
     this.keyLight.shadow.normalBias = 0.025;
     this.group.add(this.keyLight, this.keyLight.target);
 
-    this.moonLight = new THREE.DirectionalLight('#88b6ee', 0.68);
+    this.moonLight = new THREE.DirectionalLight('#88b6ee', 0.8);
     this.moonLight.position.set(-6.2, 6.8, -3.5);
     this.moonLight.target.position.set(0, 2.2, 0);
     this.group.add(this.moonLight, this.moonLight.target);
 
-    this.warmSpot = new THREE.SpotLight('#ffd49a', 36, 24, 0.56, 0.85, 2);
+    this.warmSpot = new THREE.SpotLight('#ffd49a', 54, 24, 0.56, 0.85, 2);
     this.warmSpot.position.set(-3.2, 7.4, 7.4);
     this.warmSpot.target.position.set(0, 2.3, 0);
     this.warmSpot.castShadow = true;
@@ -202,9 +202,10 @@ export class Stage {
     const tableFill = new THREE.PointLight('#ffc080', 16, 12, 2);
     tableFill.position.set(0, 2.7, 6.2);
     this.group.add(tableFill);
+
   }
 
   audit(): Record<string, unknown> {
-    return { type: 'stage', lights: 4 };
+    return { type: 'stage', lights: 6, lampsPointLights: 0, interiorFill: 'additive pools and directionals' };
   }
 }

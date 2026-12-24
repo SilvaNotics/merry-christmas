@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ExperienceWorld, WorldContext, WorldShotPose } from './Experience';
+import type { ExperienceWorld, SceneHotspot, WorldContext, WorldShotPose } from './Experience';
 import type { WishTagInput } from './utils/textures';
 import { Architecture } from './sets/Architecture';
 import { Skaters } from './sets/Skaters';
@@ -56,13 +56,69 @@ export class World implements ExperienceWorld {
     this.weather.shake(energy);
   }
 
-  addWishTag(input: WishTagInput): boolean {
-    return this.tree.addWishTag(input);
+  addWishTag(input: WishTagInput, options: { highlight?: boolean; prominent?: boolean } = {}): boolean {
+    return this.tree.addWishTag(input, options.highlight ?? true, options.prominent ?? true);
   }
 
-  handleTap(raycaster: THREE.Raycaster): 'shake' | 'none' {
-    const hits = raycaster.intersectObjects(this.globe.hitMeshes, false);
-    return hits.length > 0 ? 'shake' : 'none';
+  getLastWishPosition(): THREE.Vector3 | null {
+    return this.tree.getLastWishPosition();
+  }
+
+  windKey(): void {
+    this.globe.windKey();
+  }
+
+  getHotspotWorldPosition(kind: SceneHotspot): THREE.Vector3 | null {
+    if (kind === 'crystal' || kind === 'key' || kind === 'dial') {
+      return this.globe.hotspotPoints[kind].clone();
+    }
+    if (kind === 'pond') return this.terrain.hotspotPoints.pond.clone();
+    if (kind === 'fir') {
+      this.tree.group.updateWorldMatrix(true, false);
+      return this.tree.group.localToWorld(this.tree.hotspotCenter.clone());
+    }
+    return null;
+  }
+
+  handleTap(raycaster: THREE.Raycaster): SceneHotspot | 'none' {
+    // Interior pieces take priority over the enclosing glass so that the
+    // crystal, key, dial, fir and pond can all answer a tap even though the
+    // bell-jar target would otherwise always be hit first.
+    const interior = [
+      ...this.globe.hitMeshes.filter((mesh) => mesh.userData.hotspot !== 'glass'),
+      ...this.terrain.hotspotHits,
+      ...this.tree.hotspotHits,
+    ];
+    const interiorHits = raycaster.intersectObjects(interior, false);
+    if (interiorHits.length > 0) {
+      const kind = interiorHits[0].object.userData.hotspot as SceneHotspot | undefined;
+      if (kind) return kind;
+    }
+    const glass = this.globe.hitMeshes.filter((mesh) => mesh.userData.hotspot === 'glass');
+    return raycaster.intersectObjects(glass, false).length > 0 ? 'glass' : 'none';
+  }
+
+  triggerHotspot(kind: Exclude<SceneHotspot, 'glass'>): void {
+    switch (kind) {
+      case 'crystal':
+        this.globe.triggerStarlight();
+        this.tree.flare(1.25);
+        this.weather.shake(0.65);
+        break;
+      case 'key':
+        this.globe.windKey();
+        break;
+      case 'dial':
+        this.globe.triggerDial();
+        break;
+      case 'fir':
+        this.tree.flare(1.15);
+        this.weather.shake(0.4);
+        break;
+      case 'pond':
+        this.skaters.boost(1);
+        break;
+    }
   }
 
   update(dt: number, elapsed: number, camera: THREE.Camera): void {
@@ -85,11 +141,5 @@ export class World implements ExperienceWorld {
       weather: this.weather.audit(),
     };
     return { sets, quality: this.#context.quality.tier };
-  }
-}
-
-declare module './Experience' {
-  interface ExperienceWorld {
-    addWishTag?(input: WishTagInput): boolean;
   }
 }

@@ -138,12 +138,18 @@ export class SnowGlobe {
   readonly group = new THREE.Group();
   readonly hitMeshes: THREE.Mesh[] = [];
   readonly glass: THREE.Mesh;
+  readonly hotspotPoints: { crystal: THREE.Vector3; key: THREE.Vector3; dial: THREE.Vector3 };
 
   #glassMaterial: THREE.ShaderMaterial;
   #meridianCradle: THREE.Group;
   #horizonBezel: THREE.Group;
   #crystal: THREE.Mesh;
   #crystalGlint: THREE.Sprite;
+  #keyGroup: THREE.Group;
+  #crystalFlash = 0;
+  #keySpin = 0;
+  #dialWhirl = 0;
+  #dialExtra = 0;
   #hourHand = new THREE.Group();
   #minuteHand = new THREE.Group();
   #secondHand = new THREE.Group();
@@ -298,6 +304,7 @@ export class SnowGlobe {
     keyPin.position.x = 0.39;
     keyGroup.add(keyHub, keyShaft, keyHandle, keyPin);
     this.group.add(keyGroup);
+    this.#keyGroup = keyGroup;
 
     // ---------------- meridian arch above the glass ----------------
     const cradle = new THREE.Group();
@@ -446,34 +453,71 @@ export class SnowGlobe {
     );
     domeTarget.position.y = GLOBE.sideY;
     domeTarget.name = 'hit-dome';
+    domeTarget.userData.hotspot = 'glass';
     const wallTarget = new THREE.Mesh(
       new THREE.CylinderGeometry(GLOBE.radius, GLOBE.radius, 0.7, 24, 1, true),
       hiddenMaterial,
     );
     wallTarget.position.y = 1.36;
     wallTarget.name = 'hit-wall';
-    this.hitMeshes.push(domeTarget, wallTarget);
-    this.group.add(domeTarget, wallTarget);
+    wallTarget.userData.hotspot = 'glass';
+
+    this.hotspotPoints = {
+      crystal: new THREE.Vector3(0, GLOBE.topY + 0.22, 0),
+      key: new THREE.Vector3(3.34, 0.57, 0.34),
+      dial: new THREE.Vector3(0, 0.64, 3.15),
+    };
+    const crystalHit = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), hiddenMaterial);
+    crystalHit.position.copy(this.hotspotPoints.crystal);
+    crystalHit.name = 'hit-crystal';
+    crystalHit.userData.hotspot = 'crystal';
+    const keyHit = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), hiddenMaterial);
+    keyHit.position.copy(this.hotspotPoints.key);
+    keyHit.name = 'hit-winding-key';
+    keyHit.userData.hotspot = 'key';
+    const dialHit = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), hiddenMaterial);
+    dialHit.position.copy(this.hotspotPoints.dial);
+    dialHit.name = 'hit-dial';
+    dialHit.userData.hotspot = 'dial';
+    this.hitMeshes.push(domeTarget, wallTarget, crystalHit, keyHit, dialHit);
+    this.group.add(domeTarget, wallTarget, crystalHit, keyHit, dialHit);
+  }
+
+  triggerStarlight(): void {
+    this.#crystalFlash = 1;
+  }
+
+  triggerDial(): void {
+    this.#dialWhirl = 1;
+  }
+
+  windKey(): void {
+    this.#keySpin = 1;
   }
 
   update(dt: number, elapsed: number): void {
     this.#glassMaterial.uniforms.uTime.value = elapsed;
+    this.#crystalFlash = Math.max(0, this.#crystalFlash - dt * 0.42);
+    this.#keySpin = Math.max(0, this.#keySpin - dt * 0.32);
+    this.#dialWhirl = Math.max(0, this.#dialWhirl - dt * 0.32);
     // Clockwork life: the meridian cradle breathes through a shallow arc,
     // the engraved horizon bezel turns like an astrolabe, and the faceted
     // finial slowly catches the room light. None of this moves the scene.
     this.#meridianCradle.rotation.y = Math.sin(elapsed * 0.12) * 0.055;
     this.#horizonBezel.rotation.y += dt * 0.018;
-    this.#crystal.rotation.y += dt * 0.12;
+    this.#crystal.rotation.y += dt * (0.12 + this.#crystalFlash * 2.7);
+    this.#keyGroup.rotation.x += dt * this.#keySpin * 11;
     const glintPulse = 0.5 + 0.5 * Math.sin(elapsed * 1.15 + 0.4);
-    this.#crystalGlint.material.opacity = 0.3 + glintPulse * 0.26;
-    const glintSize = 0.42 + glintPulse * 0.12;
+    this.#crystalGlint.material.opacity = Math.min(1, 0.3 + glintPulse * 0.26 + this.#crystalFlash * 0.42);
+    const glintSize = 0.42 + glintPulse * 0.12 + this.#crystalFlash * 0.48;
     this.#crystalGlint.scale.set(glintSize, glintSize, 1);
     this.#dialTime += dt;
+    this.#dialExtra += dt * (0.001 + this.#dialWhirl * 15);
     const baseHour = -0.48;
     const baseMinute = 0.55;
-    this.#hourHand.rotation.z = baseHour - this.#dialTime * (TAU / 3600);
-    this.#minuteHand.rotation.z = baseMinute - this.#dialTime * (TAU / 450);
-    this.#secondHand.rotation.z = this.#dialTime * (TAU / 60);
+    this.#hourHand.rotation.z = baseHour - this.#dialTime * (TAU / 3600) - this.#dialExtra;
+    this.#minuteHand.rotation.z = baseMinute - this.#dialTime * (TAU / 450) - this.#dialExtra;
+    this.#secondHand.rotation.z = this.#dialTime * (TAU / 60) + this.#dialExtra;
   }
 
   audit(): Record<string, unknown> {
@@ -482,6 +526,7 @@ export class SnowGlobe {
       rings: 2,
       baseSegments: 15,
       glass: 'fresnel-shader',
+      hotspots: ['crystal', 'key', 'dial'],
       moving: { meridianCradle: 'sway', horizonBezel: 'rotate', crystal: 'rotate', crystalGlint: 'pulse' },
     };
   }

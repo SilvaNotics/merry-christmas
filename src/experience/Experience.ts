@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createMaterials, type MaterialLibrary } from './materials/factory';
 import { createPostStack, type PostStack } from './post';
-import { resolveQuality, type QualitySettings } from './quality';
+import { fitQualityToViewport, resolveQuality, type QualitySettings } from './quality';
 import { createTextureSet, type TextureSet } from './utils/textures';
+import type { WishTagInput } from './utils/textures';
 import { clamp, easeInOutCubic } from './utils/math';
 
 export const SHOT_COUNT = 4;
+export type SceneHotspot = 'glass' | 'crystal' | 'key' | 'dial' | 'fir' | 'pond';
 
 export interface WorldShotPose {
   position: [number, number, number];
@@ -29,7 +31,12 @@ export interface ExperienceWorld {
   getShotPose(index: number): WorldShotPose;
   update(dt: number, elapsed: number, camera: THREE.Camera): void;
   shake?(energy: number): void;
-  handleTap?(raycaster: THREE.Raycaster): 'shake' | 'none';
+  handleTap?(raycaster: THREE.Raycaster): SceneHotspot | 'none';
+  triggerHotspot?(kind: Exclude<SceneHotspot, 'glass'>): void;
+  getHotspotWorldPosition?(kind: SceneHotspot): THREE.Vector3 | null;
+  addWishTag?(input: WishTagInput, options?: { highlight?: boolean; prominent?: boolean }): boolean;
+  getLastWishPosition?(): THREE.Vector3 | null;
+  windKey?(): void;
   onQualityChanged?(quality: QualitySettings): void;
   audit?(): Record<string, unknown>;
   dispose?(): void;
@@ -60,6 +67,8 @@ export class Experience {
   #quality: QualitySettings;
   #reduceMotion: boolean;
   #isMobile: boolean;
+  #hoveredHotspot: SceneHotspot | 'none' = 'none';
+  #bloomEnabled: boolean;
   #shotIndex = 0;
   #tween: CameraTween | null = null;
   #started = false;
@@ -70,6 +79,7 @@ export class Experience {
   #lastInteraction = 0;
   #frames = 0;
   #fpsWindowStart = 0;
+  #performanceStart = 0;
   #fps = 60;
   #slowWindows = 0;
   #shakeCount = 0;
@@ -105,6 +115,7 @@ export class Experience {
     this.#quality = quality;
     this.#reduceMotion = reduceMotion;
     this.#isMobile = isMobile;
+    this.#bloomEnabled = quality.bloom;
 
     this.#resizeObserver = new ResizeObserver(() => this.#onResize());
     this.#resizeObserver.observe(container);
@@ -117,7 +128,7 @@ export class Experience {
   static async mount(container: HTMLElement, worldFactory: WorldFactory): Promise<Experience> {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isMobile = container.clientWidth <= 720;
-    const quality = resolveQuality({
+    const resolvedQuality = resolveQuality({
       search: window.location.search,
       dpr: window.devicePixelRatio || 1,
       reducedMotion: reduceMotion,
@@ -125,6 +136,7 @@ export class Experience {
       deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
       hardwareConcurrency: navigator.hardwareConcurrency,
     });
+    const quality = fitQualityToViewport(resolvedQuality, container.clientWidth, container.clientHeight);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -137,6 +149,10 @@ export class Experience {
     renderer.toneMappingExposure = 0.95;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    // Lights and almost all geometry are static. Render the two shadow maps
+    // once instead of re-drawing every caster twice on every frame.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.info.autoReset = false;
     renderer.domElement.className = 'scene-canvas';
     renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -241,6 +257,7 @@ export class Experience {
     this.#started = true;
     this.#lastInteraction = performance.now();
     this.#fpsWindowStart = performance.now();
+    this.#performanceStart = performance.now();
     this.#clock.start();
     this.#tick();
   }
@@ -303,6 +320,61 @@ export class Experience {
     };
   }
 
+  /** Ease to the tag that was just hung, keeping its readable front face in view. */
+  focusLastWish(): boolean {
+    const point = this.world.getLastWishPosition?.();
+    if (!point) return false;
+    this.#shotIndex = 1;
+    window.dispatchEvent(new CustomEvent('experience:shot', { detail: { index: 1 } }));
+    this.controls.autoRotate = false;
+    this.#lastInteraction = performance.now();
+    window.dispatchEvent(new CustomEvent('experience:interact'));
+
+    const fit = Math.max(1, Math.min(1.5, 0.95 / Math.max(0.2, this.camera.aspect)));
+    // Look down from just above the horizon bezel: a level camera puts the
+    // new tag dead-centre behind the brass ring in the foreground.
+    const position = point.clone().add(new THREE.Vector3(0.22, 0.92, 4.55).multiplyScalar(fit));
+    if (this.#reduceMotion) {
+      this.#tween = null;
+      this.camera.position.copy(position);
+      this.controls.target.copy(point);
+      this.controls.enabled = true;
+      this.controls.update();
+      return true;
+    }
+    this.controls.enabled = false;
+    this.#tween = {
+      startedAt: performance.now(),
+      duration: 850,
+      fromPosition: this.camera.position.clone(),
+      toPosition: position,
+      fromTarget: this.controls.target.clone(),
+      toTarget: point,
+    };
+    return true;
+  }
+
+  /** Client-space centre of a known hotspot, used for hover hit-testing tests. */
+  getHotspotScreenPoint(kind: SceneHotspot): { x: number; y: number } | null {
+    const point = this.world.getHotspotWorldPosition?.(kind);
+    if (!point) return null;
+    const projected = point.clone().project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + (projected.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-projected.y * 0.5 + 0.5) * rect.height,
+    };
+  }
+
+  windKey(): void {
+    this.world.windKey?.();
+  }
+
+  #activateHotspot(kind: Exclude<SceneHotspot, 'glass'>): void {
+    this.world.triggerHotspot?.(kind);
+    window.dispatchEvent(new CustomEvent('experience:hotspot', { detail: { hotspot: kind } }));
+  }
+
   shake(energy = 1): void {
     this.world.shake?.(clamp(energy, 0.4, 2));
     this.#shakeCount += 1;
@@ -324,9 +396,11 @@ export class Experience {
     return {
       tier: this.#quality.tier,
       dpr: this.#quality.dpr,
+      bloom: this.#bloomEnabled,
       fps: Math.round(this.#fps),
       shot: this.#shotIndex,
       shakes: this.#shakeCount,
+      hoveredHotspot: this.#hoveredHotspot,
       drawCalls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
       geometries: this.renderer.info.memory.geometries,
@@ -371,6 +445,8 @@ export class Experience {
     canvas.addEventListener('pointerdown', this.#onPointerDown);
     canvas.addEventListener('pointerup', this.#onPointerUp);
     canvas.addEventListener('pointercancel', this.#onPointerCancel);
+    canvas.addEventListener('pointermove', this.#onPointerMove);
+    canvas.addEventListener('pointerleave', this.#onPointerLeave);
     canvas.addEventListener('wheel', this.#onWheel, { passive: true });
     canvas.addEventListener('webglcontextlost', this.#onContextLost);
     document.addEventListener('visibilitychange', this.#onVisibility);
@@ -382,6 +458,8 @@ export class Experience {
     canvas.removeEventListener('pointerdown', this.#onPointerDown);
     canvas.removeEventListener('pointerup', this.#onPointerUp);
     canvas.removeEventListener('pointercancel', this.#onPointerCancel);
+    canvas.removeEventListener('pointermove', this.#onPointerMove);
+    canvas.removeEventListener('pointerleave', this.#onPointerLeave);
     canvas.removeEventListener('wheel', this.#onWheel);
     canvas.removeEventListener('webglcontextlost', this.#onContextLost);
     document.removeEventListener('visibilitychange', this.#onVisibility);
@@ -398,6 +476,7 @@ export class Experience {
   #onPointerDown = (event: PointerEvent): void => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     this.#pointerStart = { x: event.clientX, y: event.clientY, time: performance.now(), id: event.pointerId };
+    this.#clearHover();
     this.markInteracted();
   };
 
@@ -413,12 +492,44 @@ export class Experience {
     this.#ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this.#raycaster.setFromCamera(this.#ndc, this.camera);
     const result = this.world.handleTap?.(this.#raycaster) ?? 'none';
-    if (result === 'shake') this.shake(1);
+    if (result === 'glass') this.shake(1);
+    else if (result !== 'none') this.#activateHotspot(result);
+    if (event.pointerType === 'mouse') this.#updateHover(event.clientX, event.clientY);
   };
 
   #onPointerCancel = (): void => {
     this.#pointerStart = null;
   };
+
+  #onPointerMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse' || this.#pointerStart) return;
+    this.#updateHover(event.clientX, event.clientY);
+  };
+
+  #onPointerLeave = (): void => {
+    this.#clearHover();
+  };
+
+  #updateHover(clientX: number, clientY: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.#ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.#raycaster.setFromCamera(this.#ndc, this.camera);
+    const hotspot = this.world.handleTap?.(this.#raycaster) ?? 'none';
+    if (hotspot !== this.#hoveredHotspot) {
+      this.#hoveredHotspot = hotspot;
+      this.renderer.domElement.style.cursor = hotspot === 'none' ? 'grab' : 'pointer';
+    }
+    window.dispatchEvent(new CustomEvent('experience:hover', { detail: { hotspot, x: clientX, y: clientY } }));
+  }
+
+  #clearHover(): void {
+    this.#hoveredHotspot = 'none';
+    this.renderer.domElement.style.cursor = '';
+    window.dispatchEvent(new CustomEvent('experience:hover', { detail: { hotspot: 'none', x: 0, y: 0 } }));
+  }
 
   #onContextLost = (event: Event): void => {
     event.preventDefault();
@@ -474,19 +585,25 @@ export class Experience {
     this.world.update(dt, this.#elapsed, this.camera);
     this.#renderOnce(dt);
 
-    // Performance guard: only after ten quiet seconds, and only lowers pixel density.
+    // Performance guard: lower pixel density after a slow two-second window,
+    // then switch off bloom if the frame budget is still not met.
     this.#frames += 1;
     if (now - this.#fpsWindowStart > 2000) {
       this.#fps = (this.#frames * 1000) / (now - this.#fpsWindowStart);
       this.#frames = 0;
       this.#fpsWindowStart = now;
-      if (this.#elapsed > 10 && this.#fps < 30 && this.#quality.dpr > 0.76 && !this.#reduceMotion) {
+      if (now - this.#performanceStart > 2500 && this.#fps < 29 && !this.#reduceMotion) {
         this.#slowWindows += 1;
-        if (this.#slowWindows >= 2) {
+        if (this.#slowWindows >= 1) {
           this.#slowWindows = 0;
-          this.#quality.dpr = Math.max(0.75, this.#quality.dpr * 0.8);
-          this.#onResize();
-          this.world.onQualityChanged?.(this.#quality);
+          if (this.#quality.dpr > 0.69) {
+            this.#quality.dpr = Math.max(0.66, this.#quality.dpr * 0.8);
+            this.#onResize();
+            this.world.onQualityChanged?.(this.#quality);
+          } else if (this.#bloomEnabled) {
+            this.#bloomEnabled = false;
+            this.#post.setBloomEnabled(false);
+          }
         }
       } else {
         this.#slowWindows = 0;
