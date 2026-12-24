@@ -10,3 +10,5 @@ playwright-report/
 .superpowers/
 .pnpm-store/
 .downloads/
+
+docs/screenshots/
