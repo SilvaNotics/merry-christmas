@@ -45,10 +45,10 @@ const GradeShader = {
       // A quiet split tone: bottle-green shadows, candle-warm highlights.
       // Keeps ivory snow and brass from collapsing into a single sepia heap.
       float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-      vec3 shadowTint = vec3(0.95, 1.025, 1.045);
-      vec3 highlightTint = vec3(1.035, 1.0, 0.94);
+      vec3 shadowTint = vec3(0.94, 1.02, 1.065);
+      vec3 highlightTint = vec3(1.045, 1.0, 0.925);
       color *= mix(shadowTint, highlightTint, smoothstep(0.04, 0.82, luma));
-      color = mix(vec3(luma), color, 1.08);
+      color = mix(vec3(luma), color, 1.12);
       color = pow(max(color, 0.0), vec3(1.015));
       vec2 p = (vUv - 0.5) * vec2(1.06, 0.96);
       float vignette = 1.0 - smoothstep(0.36, 0.79, length(p)) * uVignette;

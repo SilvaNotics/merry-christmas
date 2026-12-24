@@ -161,7 +161,7 @@ export class Stage {
     });
 
     // --- lighting: warm key from camera-left, cold moon rim, quiet ambient ---
-    const hemi = new THREE.HemisphereLight('#9db8c8', '#25160f', 0.22);
+    const hemi = new THREE.HemisphereLight('#a2c4df', '#22130c', 0.24);
     this.group.add(hemi);
 
     this.keyLight = new THREE.DirectionalLight('#ffe0b0', 1.1);
@@ -179,7 +179,7 @@ export class Stage {
     this.keyLight.shadow.normalBias = 0.025;
     this.group.add(this.keyLight, this.keyLight.target);
 
-    this.moonLight = new THREE.DirectionalLight('#9cbfe5', 0.5);
+    this.moonLight = new THREE.DirectionalLight('#88b6ee', 0.68);
     this.moonLight.position.set(-6.2, 6.8, -3.5);
     this.moonLight.target.position.set(0, 2.2, 0);
     this.group.add(this.moonLight, this.moonLight.target);
@@ -195,7 +195,7 @@ export class Stage {
     this.warmSpot.shadow.normalBias = 0.025;
     this.group.add(this.warmSpot, this.warmSpot.target);
 
-    const rim = new THREE.PointLight('#7da4bf', 4, 16, 2);
+    const rim = new THREE.PointLight('#73a5d6', 4.8, 16, 2);
     rim.position.set(-4.8, 4.2, -3.2);
     this.group.add(rim);
 

@@ -11,9 +11,9 @@
   --ice: #adc9d1;
   --paper: #eee3cb;
   --ink: #24352d;
-  --font-ui: 'Karla', 'Noto Sans SC', sans-serif;
-  --font-cn: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --font-paper: 'ZCOOL XiaoWei', 'STKaiti', serif;
+  --font-ui: 'Karla', ui-sans-serif, system-ui, sans-serif;
+  --font-cn: var(--font-ui);
+  --font-paper: 'Italiana', Georgia, serif;
   --font-plaque: 'Italiana', 'Bodoni 72', serif;
   --ease-out: cubic-bezier(0.2, 0.75, 0.2, 1);
   --safe-top: env(safe-area-inset-top, 0px);

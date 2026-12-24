@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldContext } from '../Experience';
 import { GLOBE } from './SnowGlobe';
 import { clamp, fbm2, lerp, mulberry32, smoothstep, TAU } from '../utils/math';
-import { createRibbonGeometry, roundedBox } from '../utils/geometry';
+import { createRibbonGeometry, mergeStaticMeshes, roundedBox } from '../utils/geometry';
 
 export const FLOOR_Y = GLOBE.interiorY + 0.01;
 export const TOWN_RADIUS = 2.77;
@@ -395,6 +395,8 @@ export class Terrain {
   #sparkleCount = 0;
   #garlandMaterial: THREE.ShaderMaterial | null = null;
   #garlandBulbCount = 0;
+  #mergedSourceMeshes = 0;
+  #mergedBuckets = 0;
 
   constructor(context: WorldContext) {
     this.group.name = 'SnowTerrain';
@@ -715,6 +717,13 @@ export class Terrain {
     sparkles.name = 'snow-sparkles';
     sparkles.frustumCulled = false;
     this.group.add(sparkles);
+
+    // Fold pebbles, path drifts, wall blocks, lamps and the snowman by
+    // material. Terrain meshes are all static; points, sprites and additive
+    // pools are left alone. This turns dozens of small prop draws into a few.
+    const terrainMerge = mergeStaticMeshes(this.group);
+    this.#mergedSourceMeshes = terrainMerge.sourceMeshes;
+    this.#mergedBuckets = terrainMerge.mergedMeshes;
   }
 
   update(_dt: number, elapsed: number): void {
@@ -732,6 +741,8 @@ export class Terrain {
       garlandBulbs: this.#garlandBulbCount,
       snowman: 1,
       robin: 1,
+      mergedSourceMeshes: this.#mergedSourceMeshes,
+      mergedBuckets: this.#mergedBuckets,
     };
   }
 }

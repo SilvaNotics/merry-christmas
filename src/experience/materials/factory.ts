@@ -63,8 +63,13 @@ function plaster(color: string, roughness = 0.9): THREE.MeshStandardMaterial {
 }
 
 function glassMaterial(color: string, roughness = 0.06, opacity = 0.88): THREE.MeshPhysicalMaterial {
+  // A touch of self-colour keeps ruby, emerald and sapphire reading as glass
+  // even on the shadow side of the fir; without it the transparent shader
+  // washed toward grey at diorama scale.
   return new THREE.MeshPhysicalMaterial({
     color,
+    emissive: new THREE.Color(color),
+    emissiveIntensity: 0.16,
     roughness,
     metalness: 0.08,
     transparent: true,
@@ -365,11 +370,11 @@ export function createMaterials(maps: TextureSet): MaterialLibrary {
     windowWarm,
     windowAmber,
     windowDim,
-    glassRuby: glassMaterial('#a52d2f', 0.055, 0.87),
-    glassEmerald: glassMaterial('#25634d', 0.06, 0.88),
-    glassGold: glassMaterial('#c99b46', 0.06, 0.88),
-    glassSapphire: glassMaterial('#2f5986', 0.06, 0.88),
-    glassPearl: glassMaterial('#ece3d0', 0.16, 0.94),
+    glassRuby: glassMaterial('#b3262e', 0.055, 0.9),
+    glassEmerald: glassMaterial('#13694f', 0.06, 0.9),
+    glassGold: glassMaterial('#d4a64d', 0.06, 0.9),
+    glassSapphire: glassMaterial('#2b6da6', 0.06, 0.9),
+    glassPearl: glassMaterial('#f2e9d5', 0.16, 0.95),
     starGold,
     stained,
     roseWindow,

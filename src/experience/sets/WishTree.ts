@@ -642,8 +642,8 @@ export class WishTree {
     }
 
     this.group.add(this.tagLayer);
-    this.addWishTag({ name: '路过的人', text: '愿冬夜有灯，归途有雪。', color: '#9d332d' });
-    this.addWishTag({ name: '住在山下', text: '愿来年仍有心情，为一场初雪高兴。', color: '#9d332d' });
+    this.addWishTag({ name: 'A passer-by', text: 'May every winter night keep a light on.', color: '#9d332d' });
+    this.addWishTag({ name: 'From the valley', text: 'May the first snow bring you joy all year.', color: '#2f5f48' });
 
     void rng;
   }

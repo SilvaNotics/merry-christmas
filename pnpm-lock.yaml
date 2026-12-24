@@ -14,12 +14,6 @@ importers:
       '@fontsource/karla':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/noto-sans-sc':
-        specifier: ^5.3.2
-        version: 5.3.2
-      '@fontsource/zcool-xiaowei':
-        specifier: ^5.3.1
-        version: 5.3.1
       three:
         specifier: ^0.188.0
         version: 0.188.0
@@ -56,12 +50,6 @@ packages:
 
   '@fontsource/karla@5.3.1':
     resolution: {integrity: sha512-08XsqHcTlsswbCHLLrRy5rJwIgCcKzFS0prQiEX6oKGvOMtNmKtc7nYDSGbySR6EisNhDUTK9AYPE7qJZvRdrA==}
-
-  '@fontsource/noto-sans-sc@5.3.2':
-    resolution: {integrity: sha512-xtDKISO6CeW/gY7TlhAl6DGonszf4cxSqUyqeEOev+JjnKyJBVvnGq9ldXCyypcO3np86qI48Y8EYSwQ++sj2w==}
-
-  '@fontsource/zcool-xiaowei@5.3.1':
-    resolution: {integrity: sha512-CMeScckBLTo45L5pB+8w9/uXw+5qrd12GwI4mHzf7uA/8myJA4ttlJTnMEcjywjQJFURig+voJnIFxngV8JrMg==}
 
   '@google/design.md@0.5.0':
     resolution: {integrity: sha512-h3cDO8dwNDVOV77lS9yV2MdQZhih42wR/u6w++ZztVuiSlRpFQUKdwamSbIfT2OldoimO+IyMxVKcDeEba5K0g==}
@@ -818,10 +806,6 @@ snapshots:
   '@fontsource/italiana@5.3.1': {}
 
   '@fontsource/karla@5.3.1': {}
-
-  '@fontsource/noto-sans-sc@5.3.2': {}
-
-  '@fontsource/zcool-xiaowei@5.3.1': {}
 
   '@google/design.md@0.5.0':
     dependencies:

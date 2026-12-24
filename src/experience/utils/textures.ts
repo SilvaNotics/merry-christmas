@@ -1119,12 +1119,12 @@ function createWishTagTexture(input: WishTagInput, anisotropy: number): THREE.Ca
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#1b2b23';
-  ctx.font = '500 43px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+  ctx.font = '400 44px Italiana, Georgia, serif';
   const lines = wrapText(ctx, input.text, 350, 3);
   lines.forEach((line, index) => ctx.fillText(line, 104, 46 + index * 54));
   ctx.fillStyle = 'rgba(41, 49, 38, 0.66)';
-  ctx.font = '400 20px "Noto Sans SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(`— ${input.name || '路过的人'}`, 106, 211);
+  ctx.font = '500 20px Karla, "Helvetica Neue", sans-serif';
+  ctx.fillText(`— ${input.name || 'A passer-by'}`, 106, 211);
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(444, 197, 28, 0, TAU);

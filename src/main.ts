@@ -1,7 +1,6 @@
 import '@fontsource/italiana/400.css';
-import '@fontsource/zcool-xiaowei/chinese-simplified-400.css';
+import '@fontsource/karla/400.css';
 import '@fontsource/karla/500.css';
-import '@fontsource/noto-sans-sc/chinese-simplified-400.css';
 import './styles.css';
 
 import { byId } from './core/dom';
@@ -34,9 +33,7 @@ function showFallback(reason: unknown): void {
 async function boot(): Promise<void> {
   const fonts = Promise.allSettled([
     document.fonts.load('400 32px Italiana'),
-    document.fonts.load('400 32px "ZCOOL XiaoWei"'),
     document.fonts.load('500 16px Karla'),
-    document.fonts.load('400 16px "Noto Sans SC"'),
   ]).then(() => document.fonts.ready);
   const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 1800));
   await Promise.race([fonts, timeout]);

@@ -85,11 +85,11 @@ function drawCaption(ctx: CanvasRenderingContext2D): void {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = INK;
-  ctx.font = '400 58px "ZCOOL XiaoWei", "STKaiti", serif';
-  ctx.fillText('圣诞快乐', 82, baseline + 8);
+  ctx.font = '400 60px Italiana, Georgia, serif';
+  ctx.fillText('Merry Christmas', 82, baseline + 8);
   ctx.fillStyle = 'rgba(39, 60, 50, 0.68)';
-  ctx.font = '400 21px "Noto Sans SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText('愿冬夜有灯，归途有雪。', 84, baseline + 31);
+  ctx.font = '400 19px Karla, "Helvetica Neue", sans-serif';
+  ctx.fillText('May the winter night keep a light, and the way home keep its snow.', 84, baseline + 31);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = BRASS;
@@ -188,7 +188,7 @@ export async function downloadPostcard(experience: Experience | null): Promise<v
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'qichuang-25-postcard.png';
+  link.download = 'the-twenty-fifth-hour-postcard.png';
   link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();

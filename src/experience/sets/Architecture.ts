@@ -9,6 +9,7 @@ import {
 import {
   createPointedArchGeometry,
   mergeGeometries,
+  mergeStaticMeshes,
   roundedBox,
   triangularPrism,
 } from '../utils/geometry';
@@ -201,6 +202,9 @@ export class Architecture {
   #houseCount = 0;
   #windowCount = 0;
   #meshCount = 0;
+  #sourceMeshCount = 0;
+  #mergedMeshCount = 0;
+  #leftAloneCount = 0;
   #wreathCount = 0;
   #windowLight: THREE.PointLight;
 
@@ -306,6 +310,10 @@ export class Architecture {
     this.group.add(windowLight);
     this.#windowLight = windowLight;
 
+    const mergeReport = mergeStaticMeshes(this.group);
+    this.#sourceMeshCount = mergeReport.sourceMeshes;
+    this.#mergedMeshCount = mergeReport.mergedMeshes;
+    this.#leftAloneCount = mergeReport.leftAlone;
     this.group.traverse((node) => {
       if ((node as THREE.Mesh).isMesh) this.#meshCount += 1;
     });
@@ -861,6 +869,9 @@ export class Architecture {
       windows: this.#windowCount,
       wreaths: this.#wreathCount,
       meshes: this.#meshCount,
+      sourceMeshes: this.#sourceMeshCount,
+      mergedBuckets: this.#mergedMeshCount,
+      leftAloneMeshes: this.#leftAloneCount,
       smokePoints: this.smokePoints.length,
     };
   }

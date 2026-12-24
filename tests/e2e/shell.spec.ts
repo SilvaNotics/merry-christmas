@@ -13,10 +13,10 @@ test.describe('minimal HUD shell', () => {
     await expect(page.locator('#hud')).toBeVisible();
     await expect(page.locator('#home')).toHaveText('25');
     await expect(page.locator('#wish-open')).toBeVisible();
-    await expect(page.locator('#wish-open')).toContainText('许愿');
-    await expect(page.getByRole('button', { name: '打开音乐盒' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '摇落一场雪' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '保存一张明信片' })).toBeVisible();
+    await expect(page.locator('#wish-open')).toContainText('Wish');
+    await expect(page.getByRole('button', { name: 'Play the music box' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Shake down the snow' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save a postcard' })).toBeVisible();
     await expect(page.locator('#shots .view-dot')).toHaveCount(4);
 
     const layout = await page.evaluate(() => ({

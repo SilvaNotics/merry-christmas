@@ -76,7 +76,7 @@ test.describe('winter window interactions', () => {
 
     // HUD snow button and clicking the glass both shake the snow.
     await page.locator('#snow-shake').click();
-    await expect(page.locator('#toast')).toHaveText('雪落下来了。');
+    await expect(page.locator('#toast')).toHaveText('Let it snow.');
     await expect.poll(async () => page.evaluate(
       () => (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.getShakeCount(),
     )).toBe(1);
@@ -86,10 +86,10 @@ test.describe('winter window interactions', () => {
     )).toBe(2);
 
     // The synthesized "We Wish You a Merry Christmas" carol, toggled from the note icon.
-    const music = page.getByRole('button', { name: '打开音乐盒' });
+    const music = page.getByRole('button', { name: 'Play the music box' });
     await music.click();
     await expect(page.locator('#music-toggle')).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
-    await expect(page.locator('#music-toggle')).toHaveAttribute('aria-label', '关闭音乐盒');
+    await expect(page.locator('#music-toggle')).toHaveAttribute('aria-label', 'Stop the music box');
     await page.locator('#music-toggle').click();
     await expect(page.locator('#music-toggle')).toHaveAttribute('aria-pressed', 'false');
 
@@ -97,9 +97,9 @@ test.describe('winter window interactions', () => {
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#postcard-button').click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('qichuang-25-postcard.png');
+    expect(download.suggestedFilename()).toBe('the-twenty-fifth-hour-postcard.png');
     await download.saveAs('docs/screenshots/postcard.png');
-    await expect(page.locator('#toast')).toHaveText('明信片已保存。');
+    await expect(page.locator('#toast')).toHaveText('Postcard saved.');
 
     expect(errors).toEqual([]);
   });
@@ -107,6 +107,8 @@ test.describe('winter window interactions', () => {
   test('a wish is validated, saved, hung on the fir and restored after reload', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await boot(page, '?quality=low');
+    const wishName = 'Mira';
+    const wishText = 'May the lights stay bright.';
     const before = await page.evaluate(() => {
       const audit = (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.audit() as {
         world: { sets: { tree: { wishTags: number } } };
@@ -117,14 +119,14 @@ test.describe('winter window interactions', () => {
     await page.locator('#wish-open').click();
     await expect(page.locator('#wish-dialog')).toBeVisible();
     await page.locator('.wish-submit').click();
-    await expect(page.locator('#wish-error')).toHaveText('写一句心愿吧。');
+    await expect(page.locator('#wish-error')).toHaveText('Write a wish first.');
 
-    await page.locator('#wish-name').fill('阿澄');
-    await page.locator('#wish-text').fill('愿灯火常明，故人常来。');
-    await expect(page.locator('#wish-count')).toHaveText('11');
+    await page.locator('#wish-name').fill(wishName);
+    await page.locator('#wish-text').fill(wishText);
+    await expect(page.locator('#wish-count')).toHaveText(String(wishText.length));
     await page.locator('.wish-submit').click();
     await expect(page.locator('#wish-dialog')).not.toBeVisible();
-    await expect(page.locator('#toast')).toHaveText('心愿挂上枝头了。');
+    await expect(page.locator('#toast')).toHaveText('Your wish is on the bough.');
     await expect.poll(async () => page.evaluate(() => {
       const audit = (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.audit() as {
         world: { sets: { tree: { wishTags: number } } };
@@ -133,8 +135,8 @@ test.describe('winter window interactions', () => {
     })).toBe(before + 1);
 
     const saved = await page.evaluate(() => localStorage.getItem('qichuang.v1.wishes'));
-    expect(saved).toContain('阿澄');
-    expect(saved).toContain('愿灯火常明，故人常来。');
+    expect(saved).toContain(wishName);
+    expect(saved).toContain(wishText);
 
     await boot(page, '?quality=low');
     const afterReload = await page.evaluate(() => {
@@ -144,7 +146,7 @@ test.describe('winter window interactions', () => {
       return audit.world.sets.tree.wishTags;
     });
     expect(afterReload).toBe(before + 1);
-    expect(await page.evaluate(() => localStorage.getItem('qichuang.v1.wishes'))).toContain('阿澄');
+    expect(await page.evaluate(() => localStorage.getItem('qichuang.v1.wishes'))).toContain(wishName);
   });
 
   test('when storage is blocked the wish still hangs and the user is told it was not saved', async ({ page }) => {
@@ -156,10 +158,10 @@ test.describe('winter window interactions', () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await boot(page, '?quality=low');
     await page.locator('#wish-open').click();
-    await page.locator('#wish-text').fill('愿新年有新的勇气。');
+    await page.locator('#wish-text').fill('May the new year be kind.');
     await page.locator('.wish-submit').click();
     await expect(page.locator('#wish-dialog')).not.toBeVisible();
-    await expect(page.locator('#toast')).toHaveText('心愿挂上了，但浏览器不允许保存。');
+    await expect(page.locator('#toast')).toHaveText('Wish hung, but this browser would not save it.');
     const tags = await page.evaluate(() => {
       const audit = (window as unknown as { __EXPERIENCE__: ExperienceHandle }).__EXPERIENCE__.audit() as {
         world: { sets: { tree: { wishTags: number } } };

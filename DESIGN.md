@@ -24,20 +24,14 @@ typography:
     fontWeight: "500"
     lineHeight: 1.4
     letterSpacing: 0.02em
-  ui-cn:
-    fontFamily: Noto Sans SC
+  ui-label:
+    fontFamily: Karla
     fontSize: 12px
     fontWeight: "400"
     lineHeight: 1.6
     letterSpacing: 0.04em
   title:
-    fontFamily: Noto Sans SC
-    fontSize: 24px
-    fontWeight: "500"
-    lineHeight: 1.35
-    letterSpacing: 0.02em
-  paper-title:
-    fontFamily: ZCOOL XiaoWei
+    fontFamily: Italiana
     fontSize: 34px
     fontWeight: "400"
     lineHeight: 1.25
@@ -84,7 +78,7 @@ components:
     height: 44px
     textColor: "{colors.porcelain}"
     backgroundColor: "{colors.transparent}"
-    typography: "{typography.ui-cn}"
+    typography: "{typography.ui-label}"
   view-dot:
     width: 44px
     height: 44px
@@ -95,7 +89,7 @@ components:
     textColor: "#24352d"
     backgroundColor: "#eee3cb"
     rounded: "{rounded.paper}"
-    typography: "{typography.ui-cn}"
+    typography: "{typography.ui-label}"
 ---
 
 ## Overview
@@ -123,13 +117,13 @@ Purple, indigo, neon cyan, gradient text, and multicolor rainbow light strings a
 
 ## Typography
 
-Web chrome uses Karla for Latin/numerals and Noto Sans SC for Chinese — a restrained, humanist pairing chosen for small functional labels. Italiana and ZCOOL XiaoWei appear only inside the model's plaque, the paper wish card, and exported postcards, never as a page title.
+Web chrome uses Karla for every control, toast and label — a restrained humanist sans chosen for small functional text. Italiana appears only inside the model's plaque, the wish-sheet heading, paper wish tags, and exported postcards, never as a page title.
 
 - **UI (`13px / 1.4`, weight 500):** Icon-button tooltips and Latin numerals such as `25`.
-- **UI Chinese (`12px / 1.6`):** Two- or three-character controls such as 许愿 and toast messages.
+- **UI label (`12px / 1.6`):** Short action controls such as `Wish` and toast messages.
 - **Paper title (`34px / 1.25`):** Only inside the wish dialog.
 - **Plaque (`16px / 1.1`):** Only engraved on the 3D plinth and in export artwork.
-- Sentence case or plain Chinese; no tracked-out all-caps eyebrows, no fake issue numbers, no long poetic subtitles in the HUD.
+- Plain sentence case; no tracked-out all-caps eyebrows, no fake issue numbers, no long poetic subtitles in the HUD.
 
 ## Layout
 
@@ -141,13 +135,13 @@ The canvas is full-bleed. HUD items live at the four edges and never cover the g
 │                                            │
 │             [ the 3D cloche ]              │
 │                                            │
-│  ⚑ 许愿           • • • •        拖动旋转  │
+│  ⚑ Wish       • • • •     Drag to orbit · Tap for snow │
 └────────────────────────────────────────────┘
 ```
 
 - Mark: top-left, 44×44 hit area, `25` at 15px.
 - Tool cluster: top-right; music, snow, postcard; 44×44 targets, 8px gap.
-- Bottom-left: wish tag control, icon + 许愿.
+- Bottom-left: wish tag control, icon + `Wish`.
 - Bottom-center: four 44×44 invisible hit areas each drawing a 6–9px dot; active dot grows to 9px and turns lamplight.
 - Bottom-right: one short hint that fades after first interaction or 9 seconds.
 - Edge inset: 24px on desktop and 16px on mobile. Safe-area insets are respected.
@@ -174,7 +168,7 @@ UI has no cards, glass panels, or drop shadows. Depth belongs to the 3D scene: t
 
 ## Voice & Content Strategy
 
-The interface speaks in short, literal Chinese. Controls name what they do: 许愿, 落雪, 留影, 音乐. Empty states invite one action instead of describing atmosphere. The story lives in the model, not in chrome. No "探索奇妙旅程", no faux-French slogans, no luxury adjectives, no emoji, no exclamation marks.
+The interface speaks in short, literal English. Controls name what they do: `Wish`, `Snow`, `Postcard`, `Music`. Empty states invite one action instead of describing atmosphere. The story lives in the model, not in chrome. No "Explore the magic", no faux-French slogans, no luxury adjectives, no emoji, no exclamation marks.
 
 ## Components
 
@@ -185,13 +179,13 @@ Clickable reset to the wide view. Plain `25` in Karla 600, porcelain, 15px; on h
 44×44 transparent buttons with 22px line icons. Idle: porcelain at 72%. Hover/focus: lamplight. Pressed (music): lamplight + thin 1px underline. Tooltip text is rendered in a tiny non-blocking pseudo-element on hover/focus only.
 
 ### View dots
-Four equally spaced hit areas. Inactive dot 6px porcelain at 34%; active dot 9px lamplight; focus ring on the hit area. `aria-label` names the view (全景、树下、镜湖、小镇).
+Four equally spaced hit areas. Inactive dot 6px porcelain at 34%; active dot 9px lamplight; focus ring on the hit area. `aria-label` names the view (Overview, Wishing fir, Frozen pond, Shop row).
 
 ### Wish sheet
-A warm paper sheet (`#eee3cb`) appended beneath a thin hanging line, maximum 480px. Title "留个心愿", helper "只保存在这台设备上", optional name, a 48-character wish field, and one submit button "挂上树". No color picker unless it is actually needed. On submit the sheet leaves and the tag appears on the 3D fir.
+A warm paper sheet (`#eee3cb`) appended beneath a thin hanging line, maximum 480px. Title "Leave a wish", helper "Saved only on this device", optional name, a 48-character wish field, and one submit button "Hang it up". No color picker unless it is actually needed. On submit the sheet leaves and the tag appears on the 3D fir.
 
 ### Postcard
-Exported at 1600×1000 with the live canvas framed by a vermilion paper margin and one line: 圣诞快乐. The artwork may use the display faces; HUD never does.
+Exported at 1600×1000 with the live canvas framed by a vermilion paper margin, the line "Merry Christmas", and the wish "May the winter night keep a light, and the way home keep its snow." The artwork may use the display faces; HUD never does.
 
 ## Do's and Don'ts
 

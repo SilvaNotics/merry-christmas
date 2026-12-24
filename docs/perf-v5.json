@@ -1,0 +1,88 @@
+{
+  "capturedAt": "2026-12-24T13:30:09.658Z",
+  "url": "http://127.0.0.1:5174/",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "renderer": "Chromium + SwiftShader (software WebGL; frame rate is not representative of a GPU)",
+  "errors": [],
+  "readings": [
+    {
+      "tier": "high",
+      "dpr": 1,
+      "fps": 60,
+      "shot": 0,
+      "shakes": 0,
+      "drawCalls": 755,
+      "triangles": 651099,
+      "geometries": 271,
+      "textures": 47,
+      "world": {
+        "sets": {
+          "stage": {
+            "type": "stage",
+            "lights": 4
+          },
+          "globe": {
+            "type": "snow-globe",
+            "rings": 2,
+            "baseSegments": 15,
+            "glass": "fresnel-shader",
+            "moving": {
+              "meridianCradle": "sway",
+              "horizonBezel": "rotate",
+              "crystal": "rotate",
+              "crystalGlint": "pulse"
+            }
+          },
+          "terrain": {
+            "type": "terrain",
+            "lamps": 3,
+            "pond": 1,
+            "sparkles": 520,
+            "garlands": 2,
+            "garlandBulbs": 37,
+            "snowman": 1,
+            "robin": 1,
+            "mergedSourceMeshes": 161,
+            "mergedBuckets": 16
+          },
+          "architecture": {
+            "type": "architecture",
+            "chapel": 1,
+            "houses": 4,
+            "windows": 23,
+            "wreaths": 5,
+            "meshes": 103,
+            "sourceMeshes": 372,
+            "mergedBuckets": 39,
+            "leftAloneMeshes": 64,
+            "smokePoints": 4
+          },
+          "tree": {
+            "type": "wish-fir",
+            "needles": 52000,
+            "ornaments": 39,
+            "bulbs": 154,
+            "gifts": 6,
+            "snowClumps": 138,
+            "branches": 360,
+            "wishTags": 2
+          },
+          "skaters": {
+            "type": "skaters",
+            "count": 2
+          },
+          "weather": {
+            "type": "weather",
+            "snowflakes": 1500,
+            "smokeSources": 4,
+            "smokePuffs": 44
+          }
+        },
+        "quality": "high"
+      }
+    }
+  ]
+}

@@ -22,9 +22,9 @@ Append `?quality=low` (or `?quality=medium`) to force a lighter tier. The defaul
 - **Orbit** — drag to walk around the glass, scroll to zoom; the globe never passes through the tabletop.
 - **Four views** — the edge dots ease between overview, the wishing fir, the frozen lake, and the shop row. Every view is a real camera move through the diorama.
 - **Shake the snow** — tap the glass or the snow icon. A pulse runs through the falling flakes and the light on the snow.
-- **Hang a wish** — open 许愿, write up to 48 characters, and add an optional name. The paper tag is drawn into a canvas texture, tied to a bough, and saved on this device. If storage is unavailable the tag still hangs and the toast says it was not saved.
+- **Hang a wish** — open `Wish`, write up to 48 characters, and add an optional name. The paper tag is drawn into a canvas texture, tied to a bough, and saved on this device. If storage is unavailable the tag still hangs and the toast says it was not saved.
 - **Music** — the music icon starts a music-box setting of the traditional English carol **“We Wish You a Merry Christmas”** in G major (3/4, 16 bars, 92 bpm), synthesised with the Web Audio API. The melody and public-domain ABC source are noted in `src/ui/MusicBox.ts`. No audio file is downloaded.
-- **Postcard** — the postcard icon exports a 1600×1000 paper-bordered print of the current view, signed 圣诞快乐.
+- **Postcard** — the postcard icon exports a 1600×1000 paper-bordered print of the current view, signed "Merry Christmas" with the wish "May the winter night keep a light, and the way home keep its snow."
 - **Keyboard** — Escape closes the wish dialog; standard focus rings are kept on every control.
 
 ## Model inventory
@@ -32,14 +32,15 @@ Append `?quality=low` (or `?quality=medium`) to force a lighter tier. The defaul
 | Part | What is actually modelled |
 | --- | --- |
 | Vessel | Turned walnut plinth with stepped profile, three brass torus bands, 84 brass beads, front clock with readable Arabic markers and real hour/minute/second hands, winding key, plinth plaque, graduated horizon ring, separate meridian arch with hour ticks, Fresnel glass shader, faceted crystal finial |
-| Wishing fir | Recursive branch skeleton, seven roots, instanced needle blades (52k high / 36k medium / 21k low), frosted tip colour, 138 snow clumps, split velvet ribbon spiral, brass bead garland, 154-shader-bulb lights in three strands, 39 glass and metal ornaments, pressed-glass stars, beaded garlands, crown star with halo, six wrapped gifts |
+| Wishing fir | Recursive branch skeleton, seven roots, instanced needle blades (52k high / 36k medium / 21k low), frosted tip colour, 138 soft snow pillows, split velvet ribbon spiral, brass bead garland, 154 shader bulbs in three strands (warm white, amber, ice blue, ruby), 39 jewel-toned glass and metal ornaments, pressed-glass stars, beaded garlands, crown star with halo, six wrapped gifts |
 | Chapel | Pointed-arch door and windows, two lancets, rose window, buttresses, tower with louvres and slate spire, snow caps, gold cross, warm door glow |
-| Four shop houses | Individually proportioned panelled facades: half-timber gables, window casements, shutters, flower boxes with winter greenery and berries, pointed doors, painted signs (CONFISERIE / HORLOGERIE / LIBRAIRIE / CHOCOLAT), striped awnings, brick chimneys, snow roofs, icicles, window halos |
-| Terrain | Polar height-field snow with noise banks, procedural snow normal map, 520 frozen glints, oval ice pond with crack and skate-trail textures, snow-banked rim, cobblestone path with raised edging, three Victorian lamps with scroll arms and warm pools |
-| Life | Two stylised skaters tracing elliptical paths with body lean and arm swing; smoke points above chimneys; 1500 software-simulated six-armed snowflakes that loop inside the dome |
-| Stage | Procedural `RoomEnvironment` reflections, painted pine-green backdrop, paper-grain moon, out-of-focus lamp discs, walnut table with brass lip, warm key / cold moon rim / shadow-casting spot |
+| Four shop houses | Individually proportioned panelled facades: half-timber gables, window casements, shutters, flower boxes with winter greenery and berries, pointed doors with evergreen wreaths and berries, painted signs (CONFISERIE / HORLOGERIE / LIBRAIRIE / CHOCOLAT), striped awnings, brick chimneys, snow roofs, icicles, window halos and warm light spilled onto the snow |
+| Vessel motion | The meridian cradle sways through a shallow arc, the engraved horizon bezel turns like an astrolabe, the faceted crystal turns and pulses a star glint, and the clock hands keep real time |
+| Terrain | Polar height-field snow with noise banks, procedural snow normal map, 520 frozen glints, oval ice pond with crack and skate-trail textures, snow-banked rim, cobblestone path with raised edging, three Victorian lamps with scroll arms, warm pools and 37 fairy-light bulbs across two sagging catenary strings |
+| Life | Two stylised skaters tracing elliptical paths with body lean and arm swing; a hand-detailed snowman with plaid scarf, holly top hat, twig arms and a robin; smoke points above chimneys; 1500 software-simulated six-armed snowflakes that loop inside the dome |
+| Stage | Procedural `RoomEnvironment` reflections, painted pine-green backdrop with fluted wall light, paper-grain moon, soft out-of-focus lens discs, walnut table with brass lip, warm key / cold moon rim / shadow-casting spot |
 
-Run `window.__EXPERIENCE__.audit()` in the browser console to read live counts for needles, ornaments, houses, windows, lights, snowflakes, and quality tier.
+Run `window.__EXPERIENCE__.audit()` in the browser console to read live counts for needles, ornaments, houses, windows, lights, snowflakes, merged geometry buckets, draw calls, and quality tier.
 
 ## Interaction and rendering architecture
 
@@ -49,7 +50,8 @@ Run `window.__EXPERIENCE__.audit()` in the browser console to read live counts f
 - `src/experience/post.ts` is a floating-point `EffectComposer` with optional UnrealBloom, output pass, and a filmic split-tone / vignette / grain grade.
 - `src/experience/materials/factory.ts` and `utils/textures.ts` build the whole material library from 2D canvases and shader code.
 - `src/ui/MusicBox.ts` is a small Web Audio sequencer and convolution-style synthetic room; `src/ui/Postcard.ts` composites the live frame into a downloadable print; `utils/storage.ts` guards localStorage access.
-- Fonts are bundled locally: Karla and Noto Sans SC for HUD, Italiana for the printed postcard title.
+- Fonts are bundled locally: Karla for all HUD labels, Italiana for the wish-sheet heading, wish tags and printed postcard title. All visible interface copy is English; the four painted shop signs are kept in French as miniature in-world signage.
+- Static architecture and terrain props are folded by `mergeStaticMeshes` into material buckets. On the high tier this took the frame from 1636 to 755 draw calls (including shadow and post passes) without changing the main scene's visible detail.
 
 ## Quality, tests, and accessibility
 

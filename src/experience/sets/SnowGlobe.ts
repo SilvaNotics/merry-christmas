@@ -140,6 +140,10 @@ export class SnowGlobe {
   readonly glass: THREE.Mesh;
 
   #glassMaterial: THREE.ShaderMaterial;
+  #meridianCradle: THREE.Group;
+  #horizonBezel: THREE.Group;
+  #crystal: THREE.Mesh;
+  #crystalGlint: THREE.Sprite;
   #hourHand = new THREE.Group();
   #minuteHand = new THREE.Group();
   #secondHand = new THREE.Group();
@@ -147,7 +151,7 @@ export class SnowGlobe {
 
   constructor(context: WorldContext) {
     this.group.name = 'BrassWinterOrrery';
-    const { materials, quality } = context;
+    const { materials, quality, maps } = context;
     const mapQuality = quality.tier === 'low' ? 72 : 112;
 
     // ---------------- turned walnut base ----------------
@@ -296,6 +300,8 @@ export class SnowGlobe {
     this.group.add(keyGroup);
 
     // ---------------- meridian arch above the glass ----------------
+    const cradle = new THREE.Group();
+    cradle.name = 'meridian-cradle';
     const archRadius = 3.14;
     const archCenterY = 1.02;
     const archGeometry = new THREE.TorusGeometry(archRadius, 0.052, 12, 144, Math.PI);
@@ -303,7 +309,7 @@ export class SnowGlobe {
     arch.name = 'meridian-arch';
     arch.position.set(0, archCenterY, 0.035);
     arch.castShadow = true;
-    this.group.add(arch);
+    cradle.add(arch);
 
     const tickGeometry = new THREE.BoxGeometry(0.085, 0.036, 0.09);
     const tickCount = quality.tier === 'low' ? 24 : 48;
@@ -320,19 +326,21 @@ export class SnowGlobe {
       ticks.setMatrixAt(i, dummy.matrix);
     }
     ticks.instanceMatrix.needsUpdate = true;
-    this.group.add(ticks);
+    cradle.add(ticks);
 
     for (const side of [-1, 1]) {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), materials.brass);
       cap.position.set(side * archRadius, archCenterY, 0.035);
       cap.scale.y = 0.76;
       cap.castShadow = true;
-      this.group.add(cap);
+      cradle.add(cap);
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.28), materials.brassAged);
       foot.position.set(side * 3.1, 0.93, 0.04);
       foot.castShadow = true;
-      this.group.add(foot);
+      cradle.add(foot);
     }
+    this.group.add(cradle);
+    this.#meridianCradle = cradle;
 
     // ---------------- engraved horizon ring ----------------
     const horizonRadius = 3.16;
@@ -341,17 +349,21 @@ export class SnowGlobe {
     // frames the ice and plinth while the town skyline can breathe.
     const horizonY = 1.62;
     const horizonGeometry = new THREE.CylinderGeometry(horizonRadius, horizonRadius, 0.112, 128, 1, true);
+    const horizonBezel = new THREE.Group();
+    horizonBezel.name = 'horizon-bezel';
+    horizonBezel.position.set(0, horizonY, 0);
     const horizon = new THREE.Mesh(horizonGeometry, materials.brassBand);
     horizon.name = 'horizon-ring';
-    horizon.position.set(0, horizonY, 0);
     horizon.rotation.y = 0.03;
-    this.group.add(horizon);
+    horizonBezel.add(horizon);
     for (const dy of [-0.058, 0.058]) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(horizonRadius, 0.022, 8, 128), materials.brass);
       rim.rotation.x = Math.PI / 2;
-      rim.position.y = horizonY + dy;
-      this.group.add(rim);
+      rim.position.y = dy;
+      horizonBezel.add(rim);
     }
+    this.group.add(horizonBezel);
+    this.#horizonBezel = horizonBezel;
 
     // ---------------- the glass bell jar ----------------
     const glassProfile: THREE.Vector2[] = [new THREE.Vector2(GLOBE.radius, 1.02), new THREE.Vector2(GLOBE.radius, GLOBE.sideY)];
@@ -405,6 +417,23 @@ export class SnowGlobe {
     crystal.rotation.set(0.35, 0.5, 0.2);
     crystal.castShadow = true;
     this.group.add(crystal);
+    this.#crystal = crystal;
+    const glint = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: maps.star,
+        color: '#fff2d6',
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    glint.name = 'crystal-glint';
+    glint.position.set(0.045, GLOBE.topY + 0.245, 0.075);
+    glint.scale.set(0.44, 0.44, 1);
+    this.group.add(glint);
+    this.#crystalGlint = glint;
     const finialTip = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 8), materials.brass);
     finialTip.position.y = GLOBE.topY + 0.39;
     this.group.add(finialTip);
@@ -429,6 +458,16 @@ export class SnowGlobe {
 
   update(dt: number, elapsed: number): void {
     this.#glassMaterial.uniforms.uTime.value = elapsed;
+    // Clockwork life: the meridian cradle breathes through a shallow arc,
+    // the engraved horizon bezel turns like an astrolabe, and the faceted
+    // finial slowly catches the room light. None of this moves the scene.
+    this.#meridianCradle.rotation.y = Math.sin(elapsed * 0.12) * 0.055;
+    this.#horizonBezel.rotation.y += dt * 0.018;
+    this.#crystal.rotation.y += dt * 0.12;
+    const glintPulse = 0.5 + 0.5 * Math.sin(elapsed * 1.15 + 0.4);
+    this.#crystalGlint.material.opacity = 0.3 + glintPulse * 0.26;
+    const glintSize = 0.42 + glintPulse * 0.12;
+    this.#crystalGlint.scale.set(glintSize, glintSize, 1);
     this.#dialTime += dt;
     const baseHour = -0.48;
     const baseMinute = 0.55;
@@ -438,6 +477,12 @@ export class SnowGlobe {
   }
 
   audit(): Record<string, unknown> {
-    return { type: 'snow-globe', rings: 2, baseSegments: 15, glass: 'fresnel-shader' };
+    return {
+      type: 'snow-globe',
+      rings: 2,
+      baseSegments: 15,
+      glass: 'fresnel-shader',
+      moving: { meridianCradle: 'sway', horizonBezel: 'rotate', crystal: 'rotate', crystalGlint: 'pulse' },
+    };
   }
 }

@@ -6,6 +6,7 @@ import { downloadPostcard } from './Postcard';
 
 export const WISH_STORAGE_KEY = 'qichuang.v1.wishes';
 export const MAX_STORED_WISHES = 8;
+export const ANONYMOUS_NAME = 'A passer-by';
 
 const SEAL_COLORS = ['#9d332d', '#2f5f48', '#a27d41'];
 
@@ -23,7 +24,8 @@ function sanitiseWishes(value: unknown): StoredWish[] {
     if (!item || typeof item !== 'object') continue;
     const record = item as Partial<StoredWish>;
     if (typeof record.text !== 'string' || !record.text.trim()) continue;
-    const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim().slice(0, 10) : '路过的人';
+    const storedName = typeof record.name === 'string' ? record.name.trim().slice(0, 10) : '';
+    const name = !storedName || storedName === '路过的人' ? ANONYMOUS_NAME : storedName;
     out.push({
       name,
       text: record.text.trim().slice(0, 48),
@@ -149,11 +151,11 @@ export class UI {
     try {
       const playing = await this.#music.toggle();
       this.#musicToggle.setAttribute('aria-pressed', String(playing));
-      this.#musicToggle.setAttribute('aria-label', playing ? '关闭音乐盒' : '打开音乐盒');
-      this.#showToast(playing ? '音乐盒上弦了。' : '音乐盒停下了。', 1400);
+      this.#musicToggle.setAttribute('aria-label', playing ? 'Stop the music box' : 'Play the music box');
+      this.#showToast(playing ? 'Music box wound.' : 'Music box stopped.', 1400);
     } catch (error) {
       console.warn('[music-box] Web Audio is unavailable.', error);
-      this.#showToast('这个浏览器暂时无法播放声音。');
+      this.#showToast('This browser cannot play sound right now.');
     } finally {
       this.#musicBusy = false;
     }
@@ -161,7 +163,7 @@ export class UI {
 
   #onSnowShake(): void {
     if (!this.#experience) {
-      this.#showToast('当前场景暂时无法落雪。');
+      this.#showToast('Snow cannot fall in this scene right now.');
       return;
     }
     this.#experience.shake(1);
@@ -174,7 +176,7 @@ export class UI {
     this.#snowShake.classList.add('is-snowing');
     window.clearTimeout(this.#snowClassTimer);
     this.#snowClassTimer = window.setTimeout(() => this.#snowShake.classList.remove('is-snowing'), 900);
-    this.#showToast('雪落下来了。', 1400);
+    this.#showToast('Let it snow.', 1400);
   }
 
   async #onPostcard(): Promise<void> {
@@ -183,10 +185,10 @@ export class UI {
     this.#postcardButton.setAttribute('aria-busy', 'true');
     try {
       await downloadPostcard(this.#experience);
-      this.#showToast('明信片已保存。', 1800);
+      this.#showToast('Postcard saved.', 1800);
     } catch (error) {
       console.warn('[postcard] could not be exported.', error);
-      this.#showToast('明信片没有保存成功，请再试一次。');
+      this.#showToast('The postcard could not be saved. Try again.');
     } finally {
       this.#postcardBusy = false;
       this.#postcardButton.removeAttribute('aria-busy');
@@ -197,7 +199,7 @@ export class UI {
     if (this.#wishDialog.open) return;
     this.#wishForm.reset();
     const lastName = this.#wishes.length > 0 ? this.#wishes[this.#wishes.length - 1].name : '';
-    this.#wishName.value = lastName === '路过的人' ? '' : lastName;
+    this.#wishName.value = lastName === ANONYMOUS_NAME ? '' : lastName;
     this.#setWishError('');
     this.#updateWishCount();
     this.#wishDialog.showModal();
@@ -208,13 +210,13 @@ export class UI {
     event.preventDefault();
     const text = this.#wishText.value.replace(/\s+/g, ' ').trim().slice(0, 48);
     if (!text) {
-      this.#setWishError('写一句心愿吧。');
+      this.#setWishError('Write a wish first.');
       this.#wishText.focus();
       return;
     }
     const rawName = this.#wishName.value.replace(/\s+/g, ' ').trim().slice(0, 10);
     const wish: StoredWish = {
-      name: rawName || '路过的人',
+      name: rawName || ANONYMOUS_NAME,
       text,
       color: SEAL_COLORS[this.#wishes.length % SEAL_COLORS.length],
       at: Date.now(),
@@ -228,7 +230,7 @@ export class UI {
     this.#updateWishCount();
     this.#setWishError('');
     this.#hideHint();
-    this.#showToast(saved ? '心愿挂上枝头了。' : '心愿挂上了，但浏览器不允许保存。', saved ? 1800 : 3400);
+    this.#showToast(saved ? 'Your wish is on the bough.' : 'Wish hung, but this browser would not save it.', saved ? 1800 : 3400);
   }
 
   #updateWishCount(): void {
@@ -269,4 +271,3 @@ declare global {
     __EXPERIENCE_UI__?: UI;
   }
 }
-
