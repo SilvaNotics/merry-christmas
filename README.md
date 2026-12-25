@@ -1,5 +1,7 @@
 # The Twenty-Fifth Hour
 
+**Live:** [https://silvanotics.github.io/merry-christmas/](https://silvanotics.github.io/merry-christmas/)
+
 A hand-built Christmas diorama made with Three.js: a brass winter orrery under a glass bell, left on a walnut table at midnight. Inside the glass, a complete miniature town glows — a 52,000-needle wishing fir, four shop houses, a Gothic chapel, skaters on a frozen pond, three street lamps, drifting snow, chimney smoke, and tiny wish tags hung by visitors.
 
 Everything in the scene is modelled and textured in code. No GLB, HDRI, downloaded texture, or stock illustration is loaded at runtime.
@@ -16,6 +18,8 @@ pnpm preview    # http://127.0.0.1:4173
 ```
 
 Append `?quality=low` (or `?quality=medium`) to force a lighter tier. The default tier is chosen from the device; medium is also used for mobile or `prefers-reduced-motion` visitors. A viewport pixel budget scales the render resolution on large or Retina screens, and a two-second frame monitor lowers pixel ratio first and switches bloom off last, without changing the composition.
+
+GitHub Pages deploys automatically on every push to `main` through [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml): pnpm 11 installs from the lockfile, Vite builds with relative asset paths (`base: './'`), and the `dist` folder is published as the Pages artifact.
 
 ## What you can do
 
