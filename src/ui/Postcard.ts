@@ -142,7 +142,7 @@ export async function makePostcardCanvas(experience: Experience | null): Promise
     drawCover(ctx, live, ax, ay, aw, ah);
   } else {
     const image = new Image();
-    image.src = './fallback-poster.jpg';
+    image.src = './fallback-poster.svg';
     await image.decode().catch(() => undefined);
     if (image.naturalWidth > 0) {
       drawCover(ctx, image as unknown as HTMLCanvasElement, ax, ay, aw, ah);
